@@ -1,8 +1,8 @@
-import { initRenderer, resize, render, loadBase, loadHall, progress, U, touch, camera, hallOf } from './engine.js?v=12222113';
-import { buildWorld } from './world.js?v=12222113';
-import { applyIntro, MARKS, level } from './intro.js?v=12222113';
-import * as H3 from './hall.js?v=12222113';
-import { R, ORDER, MENU, CREDITS } from './data.js?v=12222113';
+import { initRenderer, resize, render, loadBase, loadHall, progress, U, touch, camera, hallOf } from './engine.js?v=12222116';
+import { buildWorld } from './world.js?v=12222116';
+import { applyIntro, MARKS, level } from './intro.js?v=12222116';
+import * as H3 from './hall.js?v=12222116';
+import { R, ORDER, MENU, CREDITS } from './data.js?v=12222116';
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)], S = H3.S;
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`), sum = n => n.toLocaleString('ru-RU').replace(/,/g, '\u00a0') + '\u00a0сум', clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const store = { get(k, d) { try { return JSON.parse(localStorage.getItem('tv3d-' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('tv3d-' + k, JSON.stringify(v)); } catch { /* хранилище недоступно */ } } };
@@ -170,7 +170,7 @@ function frame(t) {
 }
 addEventListener('resize', () => ready && !lite && resize());
 async function bootLite() {
-  const L = await import('./lite.js?v=12222113'); L.init($('#gl'), $('#pins')); L.setHooks(hooks); $('#bar').style.width = '40%';
+  const L = await import('./lite.js?v=12222116'); L.init($('#gl'), $('#pins')); L.setHooks(hooks); $('#bar').style.width = '40%';
   TIPS.orbit = touch ? 'Крутите пальцем, двумя приближайте. Нажмите на стол' : 'Крутите мышью, колесо приближает. Нажмите на стол'; TIPS.walk = 'Смотрите вокруг и нажимайте на круги на полу, чтобы идти';
   await L.loadFly(v => { $('#bar').style.width = 40 + v * 60 + '%'; }); lite = H = L; const n = document.createElement('p'); n.id = 'nogl'; n.innerHTML = '<b>Видеокарта не справилась с 3D, поэтому вы видите готовые кадры.</b> Залы, столы и меню работают как обычно. <a href="?3d">Попробовать 3D ещё раз</a>'; $('#body').prepend(n);
   ready = true; $('#load').classList.add('off'); requestAnimationFrame(frame); const id = location.hash.slice(1); if (R[id]) route(); else if (id && id !== 'start') $('#' + CSS.escape(id))?.scrollIntoView(); const at = store.get('at', 0); if (at) { store.set('at', 0); if (!R[id]) scrollTo({ top: at, behavior: 'instant' }); }
@@ -190,8 +190,8 @@ async function boot() {
     if (!gl) { try { await bootLite(); } catch (e) { console.error(e); $('#loadt').innerHTML = 'Браузер не включил 3D. Откройте <a href="https://saidakbar007.github.io/Restaurants/" target="_blank" rel="noopener" style="color:#ffb867">версию для любого компьютера</a>.'; } return; }
     progress.cb = v => { $('#bar').style.width = Math.round(v * 100) + '%'; };
     await document.fonts.load('40px Forum', 'TABLEVIEW').catch(() => {}); buildWorld(); H.init($('#gl'), $('#pins')); await loadBase();
-    const id = location.hash.slice(1); await loadHall(R[id] ? id : 'maroon', (await import('./world.js?v=12222113')).FLOORS[R[id] ? id : 'maroon']);
-    const { FLOORS, tower } = await import('./world.js?v=12222113'), { captureEnv } = await import('./engine.js?v=12222113'); const cap = k => captureEnv(hallOf(k), h => { tower.visible = !h; }); cap(R[id] ? id : 'maroon');
+    const id = location.hash.slice(1); await loadHall(R[id] ? id : 'maroon', (await import('./world.js?v=12222116')).FLOORS[R[id] ? id : 'maroon']);
+    const { FLOORS, tower } = await import('./world.js?v=12222116'), { captureEnv } = await import('./engine.js?v=12222116'); const cap = k => captureEnv(hallOf(k), h => { tower.visible = !h; }); cap(R[id] ? id : 'maroon');
     ready = true; $('#load').classList.add('off'); requestAnimationFrame(frame); if (R[id]) route(); else if (id && id !== 'start') $('#' + CSS.escape(id))?.scrollIntoView();
     for (const k of ORDER) if (!hallOf(k)?.loaded) { await loadHall(k, FLOORS[k]); while (S.id || routing) await new Promise(r => setTimeout(r, 400)); cap(k); await new Promise(r => setTimeout(r, 60)); }
   } catch (e) { if (gone) return; console.error(e); $('#loadt').textContent = 'Не удалось загрузить сайт. Обновите страницу.'; }

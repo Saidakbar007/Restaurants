@@ -1,8 +1,8 @@
 // Запасной режим для браузеров без WebGL. Полёт и обзор залов: обычные картинки <img>, видеокарта им не нужна.
 // Прогулка и вид с места: круговые панорамы на canvas, который Chrome держит в памяти процессора (willReadFrequently).
-import { T, camera } from './engine.js?v=12222113';
-import { FLOORS } from './world.js?v=12222113';
-import { S } from './hall.js?v=12222113';
+import { T, camera } from './engine.js?v=12222116';
+import { FLOORS } from './world.js?v=12222116';
+import { S } from './hall.js?v=12222116';
 const FW = 1280, FH = 720, NF = 300, NO = 60, NR = 3, clamp = (v, a, b) => Math.min(b, Math.max(a, v)), V = (x, y, z) => new T.Vector3(x, y, z), ease = t => t * t * (3 - 2 * t);
 let el, cv, ctx, pins, on = {}, P = 0, tw = null, dirty = true, wait = 0;
 const data = {}, keys = {}, still = matchMedia('(prefers-reduced-motion:reduce)').matches;
@@ -76,7 +76,7 @@ function run(ms, step, done) { if (still) ms = 1; tw = { t: 0, ms, step, done };
 
 // ---------- панорама: куб из шести граней рисуется треугольниками на обычном canvas
 const E = { yaw: 0, pitch: 0, fov: 70, p: V(0, 0, 0), q: null }; let cube = null, cubeKey = '', old = null, fade = 1; const G = 1024, N = 14;
-const getImg = async u => { const i = new Image(); i.src = u; await i.decode(); return createImageBitmap(i); };
+const getImg = async u => { const r = await fetch(u); if (!r.ok) throw new Error(u + ' ' + r.status); return createImageBitmap(await r.blob()); };
 async function show(name, dayToo) {
   const url = m => `./lite/${S.id}/${name}_${m}.webp`, key = S.id + name; cubeKey = key; let e; document.body.classList.add('busy'); try { e = await getImg(url('e')); } catch { return false; } finally { document.body.classList.remove('busy'); } if (cubeKey !== key) { e.close(); return false; }
   if (!cv.hidden && cv.width) { old = document.createElement('canvas'); old.width = cv.width; old.height = cv.height; old.getContext('2d', { willReadFrequently: true }).drawImage(cv, 0, 0); fade = still ? 1 : 0; } drop(); cube = { e, d: null }; const c = cube; dirty = true;

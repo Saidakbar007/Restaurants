@@ -55,6 +55,10 @@ export function render(dt) {
 }
 
 // ---------- данные
+// сервер иногда отвечает 503: повторяем запрос до четырёх раз
+const fetch0 = window.fetch.bind(window), nap = i => new Promise(r => setTimeout(r, 350 * 2 ** i));
+window.fetch = async (...a) => { for (let i = 0; ; i++) { try { const r = await fetch0(...a); if ((r.status < 500 && r.status !== 429) || i > 3) return r; } catch (e) { if (i > 3) throw e; } await nap(i); } };
+const load0 = T.ImageLoader.prototype.load; T.ImageLoader.prototype.load = function (u, ok, pr, no, n = 0) { return load0.call(this, u, ok, pr, e => n < 4 ? nap(n).then(() => this.load(u, ok, pr, no, n + 1)) : no?.(e)); };
 const get = async (u, type) => { const r = await fetch(u); if (!r.ok) throw new Error(u + ' ' + r.status); return r[type](); };
 const geoFile = async u => { const s = atob((await get(u, 'json')).b), a = new Uint8Array(s.length); for (let i = 0; i < a.length; i++) a[i] = s.charCodeAt(i); return a.buffer; };
 export const progress = { total: 1, done: 0, cb: null };
