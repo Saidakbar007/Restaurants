@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>TableView 3D, рестораны Ташкента</title>
+<meta name="claude:search" content="Демо-сайт бронирования столов в четырёх ресторанах Ташкента с 3D-залами. Входной полёт от улицы через двери и вверх по башне, детальные залы днём и вечером, прогулка между столами, вид из-за стола, обширное меню с условными ценами и бронь. Тёмный кинематографичный стиль, похож на виртуальный тур.">
+<link rel="icon" href="data:,">
+<meta name="theme-color" content="#0c1114">
+<link rel="preload" href="./fonts/forum-cyrillic-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="./style.css">
+</head>
+<body>
+<canvas id="gl" aria-label="3D-сцена: башня с ресторанами и залы"></canvas>
+<div id="load"><p class="logo">TableView</p><div class="bar"><i id="bar"></i></div><p id="loadt">Накрываем столы</p></div>
+<div id="dip"></div>
+
+<header id="top">
+  <a href="#start" class="logo">TableView</a>
+  <nav><a href="#halls">Залы</a><a href="#menu">Меню</a><a href="#bookings">Мои брони<span id="bcount"></span></a></nav>
+</header>
+
+<main id="page">
+  <section id="start">
+    <div class="stage">
+      <div id="hero"><h1>Выберите стол, пока вы ещё дома</h1><p>Четыре ресторана Ташкента в 3D. Войдите в зал, пройдите между столами и сядьте за тот, что понравится.</p>
+        <div class="row"><button class="btn main" id="play">Войти</button><a class="btn" href="#halls">Сразу к залам</a></div></div>
+      <div id="floor"><b id="lv">1</b><span>этаж</span></div>
+      <div id="marks"></div>
+      <div id="clock"><i></i><span id="ck">17:10</span></div>
+      <div id="finale"><h2>На каком этаже ужинаем?</h2><div id="lift"></div></div>
+      <p id="hint">Листайте вниз, чтобы лететь</p>
+      <button id="skip" class="btn">Пропустить полёт</button>
+    </div>
+  </section>
+  <div id="body">
+    <section id="halls"></section>
+    <section id="menu"><div class="wrap"><h2>Меню</h2><div class="tabs" id="mr"></div><div id="mroot"></div></div></section>
+    <section id="bookings"><div class="wrap"><h2>Мои брони</h2><p class="demo">Это демо: брони хранятся только в вашем браузере, в ресторан они не отправляются.</p><div id="blist"></div></div></section>
+    <footer><div class="wrap"><p class="logo">TableView</p><p>Демо-проект. Рестораны настоящие, но в проекте не участвуют. Меню и цены придуманы, занятость столов и расстановка мебели условные, бронь в ресторан не отправляется.</p><p id="credits"></p></div></footer>
+  </div>
+</main>
+
+<div id="hall" hidden>
+  <div id="pins"></div>
+  <div class="htop"><button class="ib" id="back" aria-label="Выйти из зала"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><div class="hname"><b id="hn"></b><span id="hp"></span></div><div id="sw" class="tabs"></div>
+    <div class="hact"><button class="btn sm" id="omenu">Меню</button><button class="btn sm" id="ophoto">Фото</button></div></div>
+  <div id="filter"><label><span>Гостей</span><select id="fg"><option>1</option><option selected>2</option><option>3</option><option>4</option><option>6</option><option>8</option><option>10</option><option>12</option></select></label><label><span>День</span><select id="fd"></select></label><label><span>Время</span><select id="ft"></select></label></div>
+  <div class="hbot">
+    <div class="modes" role="group" aria-label="Режим просмотра"><button data-m="orbit">Обзор</button><button data-m="walk">Прогулка</button><button data-m="seat">За столом</button></div>
+    <label class="tod"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/></svg><input type="range" id="tod" min="0" max="100" value="80" aria-label="Время суток"><svg viewBox="0 0 24 24"><path d="M19 14.5A8 8 0 0 1 9.5 5a8 8 0 1 0 9.5 9.5z"/></svg></label>
+    <div class="zoom"><button class="ib" id="zi" aria-label="Приблизить"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button><button class="ib" id="zo" aria-label="Отдалить"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button></div>
+  </div>
+  <p id="tip" role="status"></p>
+  <div id="stick"><i></i></div>
+  <aside id="card" aria-label="Выбранный стол" hidden></aside>
+  <aside id="drawer" role="dialog" aria-label="Меню и фото" hidden><button class="ib" id="dclose" aria-label="Закрыть"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button><div id="dbody"></div></aside>
+</div>
+<script type="module" src="./js/main.js"></script>
+</body>
+</html>
