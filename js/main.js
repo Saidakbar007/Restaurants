@@ -1,8 +1,8 @@
-import { initRenderer, resize, render, loadBase, loadHall, progress, U, touch, camera, hallOf } from './engine.js?v=12222104';
-import { buildWorld } from './world.js?v=12222104';
-import { applyIntro, MARKS, level } from './intro.js?v=12222104';
-import * as H3 from './hall.js?v=12222104';
-import { R, ORDER, MENU, CREDITS } from './data.js?v=12222104';
+import { initRenderer, resize, render, loadBase, loadHall, progress, U, touch, camera, hallOf } from './engine.js?v=12222107';
+import { buildWorld } from './world.js?v=12222107';
+import { applyIntro, MARKS, level } from './intro.js?v=12222107';
+import * as H3 from './hall.js?v=12222107';
+import { R, ORDER, MENU, CREDITS } from './data.js?v=12222107';
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)], S = H3.S;
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`), sum = n => n.toLocaleString('ru-RU').replace(/,/g, '\u00a0') + '\u00a0сум', clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const store = { get(k, d) { try { return JSON.parse(localStorage.getItem('tv3d-' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('tv3d-' + k, JSON.stringify(v)); } catch { /* хранилище недоступно */ } } };
@@ -117,7 +117,7 @@ function drawPlan() {
     J.tables.map(t => { const r = t.size.length === 1, a = r ? t.size[0] : Math.abs(Math.cos(t.rot)) > 0.7 ? t.size[0] : t.size[1], b = r ? a : a === t.size[0] ? t.size[1] : t.size[0]; return `<g data-t="${t.id}"><circle class="ht" cx="${t.x}" cy="${-t.y}" r="1.15"/><rect class="tb" x="${t.x - a / 2 - 0.12}" y="${-t.y - b / 2 - 0.12}" width="${a + 0.24}" height="${b + 0.24}" rx="${r ? 9 : 0.18}"/></g>`; }).join('') + '<g id="mep"><path d="M0 0L-2-3.4A4 4 0 0 1 2-3.4Z"/><circle r=".5"/></g>';
   meEl = $('#mep'); paintPlan();
 }
-const paintPlan = () => { for (const g of plan.querySelectorAll('[data-t]')) { const t = S.h.J.tables.find(q => q.id === g.dataset.t); g.setAttribute('class', busy(t) ? 'busy' : fits(t) ? '' : 'few'); g.classList.toggle('on', t === S.table); } };
+const paintPlan = () => { for (const g of plan.querySelectorAll('[data-t]')) { const t = S.h.J.tables.find(q => q.id === g.dataset.t); if (!t) continue; g.setAttribute('class', busy(t) ? 'busy' : fits(t) ? '' : 'few'); g.classList.toggle('on', t === S.table); } };
 const movePlan = () => { const m = H.me(); if (!meEl) return; meEl.style.display = m ? '' : 'none'; if (m) meEl.setAttribute('transform', `translate(${m.x.toFixed(2)} ${(-m.y).toFixed(2)}) rotate(${(-m.a * 57.2958).toFixed(1)})`); };
 plan.onclick = e => { const g = e.target.closest('[data-t]'); if (g) { H.select(S.h.J.tables.find(t => t.id === g.dataset.t)); return; } const q = new DOMPoint(e.clientX, e.clientY).matrixTransform(plan.getScreenCTM().inverse()); H.walkTo(q.x, -q.y); };
 $('#oplan').onclick = () => { const o = document.body.classList.toggle('noplan'); $('#oplan').setAttribute('aria-pressed', !o); };
@@ -170,7 +170,7 @@ function frame(t) {
 }
 addEventListener('resize', () => ready && !lite && resize());
 async function bootLite() {
-  const L = await import('./lite.js?v=12222104'); L.init($('#gl'), $('#pins')); L.setHooks(hooks); $('#bar').style.width = '40%';
+  const L = await import('./lite.js?v=12222107'); L.init($('#gl'), $('#pins')); L.setHooks(hooks); $('#bar').style.width = '40%';
   TIPS.orbit = touch ? 'Крутите пальцем, двумя приближайте. Нажмите на стол' : 'Крутите мышью, колесо приближает. Нажмите на стол'; TIPS.walk = 'Смотрите вокруг и нажимайте на круги на полу, чтобы идти';
   await L.loadFly(v => { $('#bar').style.width = 40 + v * 60 + '%'; }); lite = H = L; const n = document.createElement('p'); n.id = 'nogl'; n.innerHTML = '<b>Видеокарта не справилась с 3D, поэтому вы видите готовые кадры.</b> Залы, столы и меню работают как обычно. <a href="?3d">Попробовать 3D ещё раз</a>'; $('#body').prepend(n);
   ready = true; $('#load').classList.add('off'); requestAnimationFrame(frame); const id = location.hash.slice(1); if (R[id]) route(); else if (id && id !== 'start') $('#' + CSS.escape(id))?.scrollIntoView(); const at = store.get('at', 0); if (at) { store.set('at', 0); if (!R[id]) scrollTo({ top: at, behavior: 'instant' }); }
@@ -190,8 +190,8 @@ async function boot() {
     if (!gl) { try { await bootLite(); } catch (e) { console.error(e); $('#loadt').innerHTML = 'Браузер не включил 3D. Откройте <a href="https://saidakbar007.github.io/Restaurants/" target="_blank" rel="noopener" style="color:#ffb867">версию для любого компьютера</a>.'; } return; }
     progress.cb = v => { $('#bar').style.width = Math.round(v * 100) + '%'; };
     await document.fonts.load('40px Forum', 'TABLEVIEW').catch(() => {}); buildWorld(); H.init($('#gl'), $('#pins')); await loadBase();
-    const id = location.hash.slice(1); await loadHall(R[id] ? id : 'maroon', (await import('./world.js?v=12222104')).FLOORS[R[id] ? id : 'maroon']);
-    const { FLOORS, tower } = await import('./world.js?v=12222104'), { captureEnv } = await import('./engine.js?v=12222104'); const cap = k => captureEnv(hallOf(k), h => { tower.visible = !h; }); cap(R[id] ? id : 'maroon');
+    const id = location.hash.slice(1); await loadHall(R[id] ? id : 'maroon', (await import('./world.js?v=12222107')).FLOORS[R[id] ? id : 'maroon']);
+    const { FLOORS, tower } = await import('./world.js?v=12222107'), { captureEnv } = await import('./engine.js?v=12222107'); const cap = k => captureEnv(hallOf(k), h => { tower.visible = !h; }); cap(R[id] ? id : 'maroon');
     ready = true; $('#load').classList.add('off'); requestAnimationFrame(frame); if (R[id]) route(); else if (id && id !== 'start') $('#' + CSS.escape(id))?.scrollIntoView();
     for (const k of ORDER) if (!hallOf(k)?.loaded) { await loadHall(k, FLOORS[k]); while (S.id || routing) await new Promise(r => setTimeout(r, 400)); cap(k); await new Promise(r => setTimeout(r, 60)); }
   } catch (e) { if (gone) return; console.error(e); $('#loadt').textContent = 'Не удалось загрузить сайт. Обновите страницу.'; }

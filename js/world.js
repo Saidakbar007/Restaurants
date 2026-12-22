@@ -1,5 +1,5 @@
 // Внешний мир: башня с ресторанами, город, небо, фонари и машины. Всё рисуется своими шейдерами, без источников света three.js.
-import { T, scene, U, low } from './engine.js?v=12222104';
+import { T, scene, U, low } from './engine.js?v=12222107';
 
 export const W = { tod: U.uTod, uT: U.uT };
 export const FLOORS = { maroon: 0.15, sette: 10.4, ember: 44.4, city: 78 };
