@@ -145,7 +145,7 @@ async function boot() {
   try {
     const force = location.search; let gl = !/[?&]lite/.test(force);
     if (gl) try { const name = initRenderer($('#gl')); if (/swiftshader|llvmpipe|basic render/i.test(name) && !/[?&](gl|t)\b/.test(force)) gl = false; } catch (e) { console.warn(e.message); gl = false; }
-    if (!gl) { await bootLite(); return; }
+    if (!gl) { try { await bootLite(); } catch (e) { console.error(e); $('#loadt').innerHTML = 'Браузер не включил 3D. Откройте <a href="https://saidakbar007.github.io/Restaurants/" target="_blank" rel="noopener" style="color:#ffb867">версию для любого компьютера</a>.'; } return; }
     progress.cb = v => { $('#bar').style.width = Math.round(v * 100) + '%'; };
     await document.fonts.load('40px Forum', 'TABLEVIEW').catch(() => {}); buildWorld(); H.init($('#gl'), $('#pins')); await loadBase();
     const id = location.hash.slice(1); await loadHall(R[id] ? id : 'maroon', (await import('./world.js')).FLOORS[R[id] ? id : 'maroon']);
