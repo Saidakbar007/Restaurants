@@ -1,8 +1,8 @@
-import { initRenderer, resize, render, loadBase, loadHall, progress, U, touch, camera, hallOf } from './engine.js?v=12221900';
-import { buildWorld } from './world.js?v=12221900';
-import { applyIntro, MARKS, level } from './intro.js?v=12221900';
-import * as H3 from './hall.js?v=12221900';
-import { R, ORDER, MENU, CREDITS } from './data.js?v=12221900';
+import { initRenderer, resize, render, loadBase, loadHall, progress, U, touch, camera, hallOf } from './engine.js?v=12222047';
+import { buildWorld } from './world.js?v=12222047';
+import { applyIntro, MARKS, level } from './intro.js?v=12222047';
+import * as H3 from './hall.js?v=12222047';
+import { R, ORDER, MENU, CREDITS } from './data.js?v=12222047';
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)], S = H3.S;
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`), sum = n => n.toLocaleString('ru-RU').replace(/,/g, '\u00a0') + '\u00a0сум', clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const store = { get(k, d) { try { return JSON.parse(localStorage.getItem('tv3d-' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('tv3d-' + k, JSON.stringify(v)); } catch { /* хранилище недоступно */ } } };
@@ -41,7 +41,7 @@ const slot = () => days[+$('#fd').value].k + ' ' + $('#ft').value;
 const mine = t => books.some(b => b.r === S.id && b.t === t.id && b.slot === slot()), busy = t => mine(t) || hash(S.id + t.id + slot()) < 0.3;
 const guests = () => +$('#fg').value, fits = t => t.seats >= guests();
 S.filter = t => fits(t) && !busy(t);
-const paint = () => { H.paint(t => busy(t) ? 'busy' : fits(t) ? '' : 'few'); card(); };
+const paint = () => { H.paint(t => busy(t) ? 'busy' : fits(t) ? '' : 'few'); card(); if (S.h && meEl) paintPlan(); };
 ['fd', 'ft', 'fg'].forEach(i => { $('#' + i).onchange = () => { if (i === 'fd') fillTime(); paint(); }; });
 
 // ---------- карточка стола
@@ -101,12 +101,44 @@ async function route() {
     if (!(lite ? lite.has(id) : hallOf(id)?.loaded)) { $('#load').classList.remove('off'); $('#loadt').textContent = 'Готовим зал ' + R[id].short; }
     try {
       document.body.classList.add('inhall'); $('#hall').hidden = false; const first = !S.id; await H.enter(id, first ? 0.8 : S.tod);
-      $('#hn').textContent = R[id].name; $('#hp').textContent = R[id].place; $('#sw').innerHTML = ORDER.map(k => `<button data-sw="${k}" aria-pressed="${k === id}">${R[k].short}</button>`).join(''); $('#tod').value = S.tod * 100; fillTime(); paint(); $('#drawer').hidden = true;
+      $('#hn').textContent = R[id].name; $('#hp').textContent = R[id].place; $('#sw').innerHTML = ORDER.map(k => `<button data-sw="${k}" aria-pressed="${k === id}">${R[k].short}</button>`).join(''); $('#tod').value = S.tod * 100; fillTime(); drawPlan(); paint(); $('#drawer').hidden = true;
     } catch (err) { console.error(err); $('#load').classList.remove('off'); $('#loadt').textContent = `Зал ${R[id].short} не загрузился. Возвращаем к списку`; await new Promise(r => setTimeout(r, 2200)); H.leave(); $('#hall').hidden = true; document.body.classList.remove('inhall', 'walk', 'carded'); history.replaceState(null, '', '#halls'); scrollTo(0, back); }
     $('#load').classList.add('off'); routing = false; dip(0, 900);
-  } else if (S.id) { routing = true; await dip(1, 300); H.leave(); $('#hall').hidden = true; document.body.classList.remove('inhall', 'walk', 'carded'); $('#card').hidden = true; if (id && id !== 'halls') $('#' + CSS.escape(id))?.scrollIntoView(); else scrollTo(0, back); routing = false; dip(0, 600); }
+  } else if (S.id) { stopTour(); routing = true; await dip(1, 300); H.leave(); $('#hall').hidden = true; document.body.classList.remove('inhall', 'walk', 'carded'); $('#card').hidden = true; if (id && id !== 'halls') $('#' + CSS.escape(id))?.scrollIntoView(); else scrollTo(0, back); routing = false; dip(0, 600); }
 }
 addEventListener('hashchange', route);
+
+// ---------- план зала: столы, занятость, где вы стоите
+const NS = 'http://www.w3.org/2000/svg', plan = $('#plan'); let meEl = null;
+function drawPlan() {
+  const J = S.h.J, s = J.terr ? 13 : S.id === 'city' ? 10.2 : 8, bow = S.id === 'city' ? `M-12-8H12V8Q0 12.4-12 8Z` : `M-12-8H12V8H-12Z`;
+  plan.setAttribute('viewBox', `-12.6 -8.6 25.2 ${s + 9.2}`);
+  plan.innerHTML = `<path class="fl" d="${bow}"/>${J.terr ? '<path class="fl t" d="M-12 8.2H12V13H-12Z"/>' : ''}` + J.block.filter(b => !J.tables.some(t => t.x > b[0] && t.x < b[2] && t.y > b[1] && t.y < b[3])).map(b => `<rect class="bl" x="${b[0]}" y="${-b[3]}" width="${b[2] - b[0]}" height="${b[3] - b[1]}" rx=".15"/>`).join('') +
+    J.tables.map(t => { const r = t.size.length === 1, a = r ? t.size[0] : Math.abs(Math.cos(t.rot)) > 0.7 ? t.size[0] : t.size[1], b = r ? a : a === t.size[0] ? t.size[1] : t.size[0]; return `<g data-t="${t.id}"><circle class="ht" cx="${t.x}" cy="${-t.y}" r="1.15"/><rect class="tb" x="${t.x - a / 2 - 0.12}" y="${-t.y - b / 2 - 0.12}" width="${a + 0.24}" height="${b + 0.24}" rx="${r ? 9 : 0.18}"/></g>`; }).join('') + '<g id="mep"><path d="M0 0L-2-3.4A4 4 0 0 1 2-3.4Z"/><circle r=".5"/></g>';
+  meEl = $('#mep'); paintPlan();
+}
+const paintPlan = () => { for (const g of plan.querySelectorAll('[data-t]')) { const t = S.h.J.tables.find(q => q.id === g.dataset.t); g.setAttribute('class', busy(t) ? 'busy' : fits(t) ? '' : 'few'); g.classList.toggle('on', t === S.table); } };
+const movePlan = () => { const m = H.me(); if (!meEl) return; meEl.style.display = m ? '' : 'none'; if (m) meEl.setAttribute('transform', `translate(${m.x.toFixed(2)} ${(-m.y).toFixed(2)}) rotate(${(-m.a * 57.2958).toFixed(1)})`); };
+plan.onclick = e => { const g = e.target.closest('[data-t]'); if (g) { H.select(S.h.J.tables.find(t => t.id === g.dataset.t)); return; } const q = new DOMPoint(e.clientX, e.clientY).matrixTransform(plan.getScreenCTM().inverse()); H.walkTo(q.x, -q.y); };
+$('#oplan').onclick = () => { const o = document.body.classList.toggle('noplan'); $('#oplan').setAttribute('aria-pressed', !o); };
+if (innerWidth < 1100) document.body.classList.add('noplan'); $('#oplan').setAttribute('aria-pressed', innerWidth >= 1100);
+
+// ---------- экскурсия: камера сама показывает зал и переходит в следующий
+let tour = null;
+const stopTour = () => { if (!tour) return; tour.stop = true; tour = null; $('#tour').setAttribute('aria-pressed', false); $('#tour').textContent = 'Экскурсия'; };
+async function runTour() {
+  const me = tour = { spin: 0 }, rest = ms => new Promise(r => setTimeout(r, ms)), hold = async (ms, spin) => { me.spin = spin; await rest(ms); me.spin = 0; }; $('#tour').setAttribute('aria-pressed', true); $('#tour').textContent = 'Стоп';
+  for (let i = 0; i < ORDER.length && !me.stop; i++) {
+    const id = S.id, T = S.h.J.tables; S.table = null; paint(); if (S.mode !== 'orbit') H.mode('orbit'); await rest(2300); if (me.stop) return; await hold(7000, 0.2); if (me.stop) return;
+    H.mode('walk'); await rest(2000); if (me.stop) return; await hold(4500, -0.16); if (me.stop) return;
+    for (const [x, y] of [[-3, -5], [6, -4.6]]) { H.walkTo(x, y); await rest(2700); if (me.stop) return; await hold(3800, 0.2); if (me.stop) return; }
+    const t = T.find(q => q.view && S.filter(q)) || T[0]; S.table = t; H.sit(0); paint(); await rest(2000); if (me.stop) return; await hold(5500, 0.12); if (me.stop) return;
+    S.table = null; paint(); if (i < ORDER.length - 1) { me.go = true; location.hash = ORDER[(ORDER.indexOf(id) + 1) % ORDER.length]; for (let k = 0; k < 300 && (S.id === id || !S.mode || routing); k++) { await rest(100); if (me.stop) return; } me.go = false; }
+  }
+  if (!me.stop) { H.mode('orbit'); tip('Экскурсия закончена. Нажмите на любой стол'); } stopTour();
+}
+$('#tour').onclick = () => { if (tour) stopTour(); else runTour(); };
+for (const k of ['pointerdown', 'wheel', 'keydown']) addEventListener(k, e => { if (tour && !e.target.closest?.('#tour')) stopTour(); }, { passive: true, capture: true });
 
 // ---------- полёт
 let P = 0, playing = null, mx = 0, my = 0, smx = 0, smy = 0, ready = false, t0 = 0;
@@ -130,7 +162,7 @@ let lag = 0, gl3; const draw = dt => { // слишком медленное 3D �
 };
 function frame(t) {
   requestAnimationFrame(frame); const dt = Math.min(0.1, (t - last) / 1000 || 0.016); last = t; if (!ready || document.hidden) return; U.uT.value += dt;
-  if (S.id) { H.update(dt); draw(dt); return; } if (routing) return;
+  if (S.id) { if (tour?.spin) H.turn(tour.spin * dt); H.update(dt); movePlan(); draw(dt); return; } if (routing) return;
   const L = introLen(); if (playing) { playing.t += dt; const a = playing.from / L, p = Math.min(1, a + playing.t / 30); scrollTo({ top: p * L, behavior: 'instant' }); if (p >= 1) playing = null; }
   const tp = clamp(scrollY / L, 0, 1); $('#top').classList.toggle('solid', scrollY > L + innerHeight * 0.5); if (scrollY > L + innerHeight) return;
   P += (tp - P) * (1 - Math.exp(-dt * 6)); if (Math.abs(tp - P) > 0.25) P = tp; smx += (mx - smx) * 0.05; smy += (my - smy) * 0.05; t0 = Math.min(1, t0 + dt / 2.6);
@@ -138,9 +170,9 @@ function frame(t) {
 }
 addEventListener('resize', () => ready && !lite && resize());
 async function bootLite() {
-  const L = await import('./lite.js?v=12221900'); L.init($('#gl'), $('#pins')); L.setHooks(hooks); $('#bar').style.width = '40%';
+  const L = await import('./lite.js?v=12222047'); L.init($('#gl'), $('#pins')); L.setHooks(hooks); $('#bar').style.width = '40%';
   TIPS.orbit = touch ? 'Крутите пальцем, двумя приближайте. Нажмите на стол' : 'Крутите мышью, колесо приближает. Нажмите на стол'; TIPS.walk = 'Смотрите вокруг и нажимайте на круги на полу, чтобы идти';
-  await L.loadFly(() => { $('#bar').style.width = '100%'; }); lite = H = L; const n = document.createElement('p'); n.id = 'nogl'; n.innerHTML = '<b>Видеокарта не справилась с 3D, поэтому вы видите готовые кадры.</b> Залы, столы и меню работают как обычно. <a href="?3d">Попробовать 3D ещё раз</a>'; $('#body').prepend(n);
+  await L.loadFly(v => { $('#bar').style.width = 40 + v * 60 + '%'; }); lite = H = L; const n = document.createElement('p'); n.id = 'nogl'; n.innerHTML = '<b>Видеокарта не справилась с 3D, поэтому вы видите готовые кадры.</b> Залы, столы и меню работают как обычно. <a href="?3d">Попробовать 3D ещё раз</a>'; $('#body').prepend(n);
   ready = true; $('#load').classList.add('off'); requestAnimationFrame(frame); const id = location.hash.slice(1); if (R[id]) route(); else if (id && id !== 'start') $('#' + CSS.escape(id))?.scrollIntoView(); const at = store.get('at', 0); if (at) { store.set('at', 0); if (!R[id]) scrollTo({ top: at, behavior: 'instant' }); }
 }
 // видеокарта не справилась посреди работы: перезапускаем сайт в запасном режиме на том же месте
@@ -158,8 +190,8 @@ async function boot() {
     if (!gl) { try { await bootLite(); } catch (e) { console.error(e); $('#loadt').innerHTML = 'Браузер не включил 3D. Откройте <a href="https://saidakbar007.github.io/Restaurants/" target="_blank" rel="noopener" style="color:#ffb867">версию для любого компьютера</a>.'; } return; }
     progress.cb = v => { $('#bar').style.width = Math.round(v * 100) + '%'; };
     await document.fonts.load('40px Forum', 'TABLEVIEW').catch(() => {}); buildWorld(); H.init($('#gl'), $('#pins')); await loadBase();
-    const id = location.hash.slice(1); await loadHall(R[id] ? id : 'maroon', (await import('./world.js?v=12221900')).FLOORS[R[id] ? id : 'maroon']);
-    const { FLOORS, tower } = await import('./world.js?v=12221900'), { captureEnv } = await import('./engine.js?v=12221900'); const cap = k => captureEnv(hallOf(k), h => { tower.visible = !h; }); cap(R[id] ? id : 'maroon');
+    const id = location.hash.slice(1); await loadHall(R[id] ? id : 'maroon', (await import('./world.js?v=12222047')).FLOORS[R[id] ? id : 'maroon']);
+    const { FLOORS, tower } = await import('./world.js?v=12222047'), { captureEnv } = await import('./engine.js?v=12222047'); const cap = k => captureEnv(hallOf(k), h => { tower.visible = !h; }); cap(R[id] ? id : 'maroon');
     ready = true; $('#load').classList.add('off'); requestAnimationFrame(frame); if (R[id]) route(); else if (id && id !== 'start') $('#' + CSS.escape(id))?.scrollIntoView();
     for (const k of ORDER) if (!hallOf(k)?.loaded) { await loadHall(k, FLOORS[k]); while (S.id || routing) await new Promise(r => setTimeout(r, 400)); cap(k); await new Promise(r => setTimeout(r, 60)); }
   } catch (e) { if (gone) return; console.error(e); $('#loadt').textContent = 'Не удалось загрузить сайт. Обновите страницу.'; }

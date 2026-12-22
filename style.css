@@ -110,6 +110,16 @@ nav a:first-child{display:none}#hero{bottom:96px}#hero p{font-size:17px}#floor{t
 .lite [data-a=ps]{display:none}.lite #card .pair:has([data-a=ps]){grid-template-columns:1fr}
 #nogl{position:relative;z-index:3;margin:0;background:#1c262d;color:#e9e2d5;font-size:15px;line-height:1.5;padding:14px max(4vw,16px)}#nogl b{font-weight:600}
 .lite .acts.seat [data-a=stand]{grid-column:1/-1}
-div#gl{background:var(--bg);overflow:hidden}div#gl img{position:absolute;left:0;top:0;width:1120px;height:630px;max-width:none;transform-origin:0 0;user-select:none;pointer-events:none}div#gl canvas{position:absolute;inset:0;width:100%;height:100%;z-index:3}
+div#gl{background:var(--bg);overflow:hidden}div#gl img{position:absolute;left:0;top:0;width:1280px;height:720px;max-width:none;transform-origin:0 0;user-select:none;pointer-events:none}div#gl canvas{position:absolute;inset:0;width:100%;height:100%;z-index:3}
 canvas#gl{background:var(--bg)}#nogl a{color:#ffb867}
 .inhall #page{opacity:0;pointer-events:none}.inhall #page *{visibility:hidden!important}
+/* план и экскурсия */
+#planbox{position:absolute;left:16px;bottom:max(16px,env(safe-area-inset-bottom));width:248px;background:#0c1114e0;border-radius:6px;padding:10px 10px 8px;pointer-events:auto;z-index:3}.noplan #planbox{display:none}
+#plan{display:block;width:100%;height:auto;stroke:none;fill:none;cursor:pointer}#plan .fl{fill:#222d33}#plan .fl.t{fill:#1b2529}#plan .bl{fill:#36434a}#plan .ht{fill:transparent}#plan .tb{fill:#f5eee2;transition:fill .2s}#plan .busy .tb{fill:#6a716f}#plan .few .tb{fill:#8d8a82}#plan g:hover .tb{fill:#ffb48c}#plan .on .tb{fill:var(--ac)}
+#mep{pointer-events:none}#mep path{fill:#ffc27a59}#mep circle{fill:#ffc27a;stroke:#0c1114;stroke-width:.16}
+#planbox p{display:flex;align-items:center;gap:6px;font-size:13px;color:#cfc9be;margin-top:6px}#planbox i{width:9px;height:9px;border-radius:2px;background:#f5eee2}#planbox .no{background:#6a716f;margin-left:10px}
+#oplan[aria-pressed=true],#tour[aria-pressed=true]{background:var(--ink);color:#14100c;border-color:var(--ink)}#tour{min-height:48px;padding:0 18px;min-width:122px;white-space:nowrap}
+@media(min-width:1100px){body:not(.noplan) .hbot{left:280px}}
+@media(max-width:1099px){#planbox{bottom:84px}}
+@media(max-width:760px){#planbox{left:16px;right:auto;bottom:132px;width:min(260px,70vw)}.carded #planbox{display:none}#tour{min-height:44px;min-width:0;padding:0 14px}.walk #planbox{bottom:auto;top:136px}.hact .btn{padding:0 10px;font-size:15px}}
+@media(max-width:760px){.walk:not(.noplan) #tip{display:none}}

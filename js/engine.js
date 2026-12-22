@@ -18,18 +18,18 @@ export function initRenderer(canvas) {
   if (!renderer) throw err;
   const gl = renderer.getContext(), info = gl.getExtension('WEBGL_debug_renderer_info');
   renderer.toneMapping = T.AgXToneMapping;
-  renderer.toneMappingExposure = 1.25;
+  renderer.toneMappingExposure = 1.7;
   const rt = new T.WebGLRenderTarget(4, 4, { type: T.HalfFloatType, samples: low ? 0 : 4 });
   composer = new EffectComposer(renderer, rt);
   composer.addPass(new RenderPass(scene, camera));
-  bloom = new UnrealBloomPass(new T.Vector2(4, 4), 0.1, 0.4, 1.5);
+  bloom = new UnrealBloomPass(new T.Vector2(4, 4), 0.06, 0.35, 1.8);
   composer.addPass(bloom);
   composer.addPass(new OutputPass());
   grade = new ShaderPass({
     uniforms: { tDiffuse: { value: null }, k: { value: 1 } },
     vertexShader: 'varying vec2 v;void main(){v=uv;gl_Position=vec4(position,1.);}',
     fragmentShader: `uniform sampler2D tDiffuse;uniform float k;varying vec2 v;void main(){vec3 c=texture2D(tDiffuse,v).rgb;
-      float l=dot(c,vec3(.3,.59,.11));c=mix(vec3(l),c,1.06);c=mix(c,c*c*(3.-2.*c),.42);
+      float l=dot(c,vec3(.3,.59,.11));c=mix(vec3(l),c,1.12);c=mix(c,c*c*(3.-2.*c),.6);
       vec2 q=v-.5;c*=1.-dot(q,q)*.42*k;gl_FragColor=vec4(c,1.);}`,
   });
   composer.addPass(grade);
@@ -104,7 +104,7 @@ function roomShader(m, h) {
         vec3 E_=a_*a_*lmS.x*uDay+b_*b_*lmS.y*uLamp;E_/=1.+max(0.,max(E_.r,E_.g)-1.6)*.42;
         irradiance+=E_*PI;
         #ifdef USE_ENVMAP
-        radiance+=getIBLRadiance(geometryViewDir,geometryNormal,material.roughness)*smoothstep(.92,.45,material.roughness)*clamp(dot(E_,vec3(.4))*1.6+.12,0.,1.);
+        radiance+=getIBLRadiance(geometryViewDir,geometryNormal,material.roughness)*smoothstep(.92,.45,material.roughness)*mix(clamp(dot(E_,vec3(.4))*1.6+.12,0.,1.),.8,smoothstep(.4,.7,metalnessFactor));
         #endif`);
   };
   m.customProgramCacheKey = () => 'room';
@@ -113,27 +113,22 @@ function roomShader(m, h) {
 function itemShader(m, h, key) {
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, U, h.un);
-    s.vertexShader = s.vertexShader.replace('#include <common>', vPars + '\nattribute vec4 aCol,aRM;varying vec4 vC;varying vec2 vRM;uniform float uT;')
+    s.vertexShader = s.vertexShader.replace('#include <common>', vPars + '\nattribute vec4 aCol,aRM;attribute vec3 aDay,aLamp;varying vec3 vDay,vLamp;varying vec4 vC;varying vec2 vRM;uniform float uT;')
       .replace('#include <begin_vertex>', `#include <begin_vertex>
-        vC=vec4(aCol.rgb*aCol.rgb,aCol.a);vRM=aRM.xy;
+        vC=vec4(aCol.rgb*aCol.rgb,aCol.a);vRM=aRM.xy;vDay=aDay;vLamp=aLamp;
         if(aRM.z>0.){float ph=aRM.w*6.283;transformed.x+=sin(uT*.9+ph)*aRM.z*.05;transformed.z+=cos(uT*.7+ph*1.7)*aRM.z*.04;transformed.y+=sin(uT*1.9+ph+position.x*3.)*aRM.z*.008;}`)
       .replace('#include <project_vertex>', vEnd);
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform sampler2D gDay,gLamp;uniform float uDay,uLamp;uniform vec2 gS;uniform vec4 gR;uniform float gY;varying vec4 vC;varying vec2 vRM;' + BOX)
+      .replace('#include <common>', '#include <common>\nuniform float uDay,uLamp;uniform vec2 gS;varying vec3 vDay,vLamp;varying vec4 vC;varying vec2 vRM;' + BOX)
       .replace('#include <envmap_physical_pars_fragment>', envPars)
       .replace('#include <color_fragment>', 'diffuseColor.rgb*=vC.rgb;')
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=roughness*vRM.x;')
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor=vRM.y;')
       .replace('#include <lights_fragment_maps>', `
-        vec2 g_=vec2((vW.x-gR.x)/gR.z,(vW.z-gR.y)/gR.w);g_=clamp(vec2(g_.x,g_.y),.01,.99);
-        vec3 N_=normalize((vec4(geometryNormal,0.)*viewMatrix).xyz);
-        vec3 a_=texture2D(gDay,g_).rgb,b_=texture2D(gLamp,g_).rgb;
-        float up_=N_.y*.5+.5,hi_=smoothstep(1.2,4.2,vW.y-gY);
-        vec3 E_=a_*a_*gS.x*uDay*(.62+.45*up_+.6*max(N_.z,0.))+b_*b_*gS.y*uLamp*mix(.75+.6*up_,.85,hi_);
-        E_*=mix(.35,1.,vC.a);
+        vec3 E_=vDay*vDay*gS.x*uDay+vLamp*vLamp*gS.y*uLamp;E_/=1.+max(0.,max(E_.r,E_.g)-1.6)*.42;
         irradiance+=E_*PI;
         #ifdef USE_ENVMAP
-        radiance+=getIBLRadiance(geometryViewDir,geometryNormal,material.roughness)*smoothstep(.92,.45,material.roughness)*vC.a*clamp(dot(E_,vec3(.4))*1.6+.4,0.,1.2);
+        radiance+=getIBLRadiance(geometryViewDir,geometryNormal,material.roughness)*smoothstep(.92,.45,material.roughness)*mix(.3,1.,vC.a)*clamp(dot(E_,vec3(.4))*2.2+.12,0.,1.2);
         #endif`);
   };
   m.customProgramCacheKey = () => 'item' + key;
@@ -143,7 +138,7 @@ const emShader = (m, em, map) => {
   m.onBeforeCompile = s => {
     s.uniforms.uLamp = U.uLamp;
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uLamp;')
-      .replace('#include <opaque_fragment>', `outgoingLight*=${em.toFixed(2)}*mix(.32,1.,uLamp);\n#include <opaque_fragment>`);
+      .replace('#include <opaque_fragment>', `outgoingLight*=vec3(1.,.93,.82)*${(em * 0.5).toFixed(2)}*mix(.32,1.,uLamp);\n#include <opaque_fragment>`);
   };
   m.customProgramCacheKey = () => 'em' + em + !!map;
   return m;
@@ -164,25 +159,26 @@ function makeMat(base, h, item) {
   if (d.pane) { m.lightMap = null; return m; }
   return item ? itemShader(m, h, (d.cut ? 'c' : '') + (d.two ? 't' : '')) : roomShader(m, h);
 }
-const SMALL = /^(set_|cen_|candle|bot_|gls_|jars|dishes|books|vase|pizza|tomat|flowers)/;
+const SMALL = /^(set_|cen_|srv_|candle|bot_|gls_|jars|dishes|books|vase|pizza|tomat|flowers)/;
 const HANG = /^(lantern|globes|moroc|pend|crystal)$/, PLANT = /^(palm|ficus|drac|shrub|planter)/;
 const hexs = {};
 const sq = c => hexs[c] ||= (() => { const k = new T.Color(c); return [k.r, k.g, k.b].map(v => Math.round(Math.sqrt(v) * 255)); })();
 
-function buildItems(h, items, root) {
-  const B = {};
+function buildItems(h, items, VD, VL) { // VD, VL: просчитанный свет каждой вершины, порядок как в списке предметов
+  const B = {}; let off = 0;
   for (const it of items) {
     const prims = LIB[it[0]]; if (!prims) continue;
     for (const p of prims) {
-      const d = MATS[p.m], plain = !d.tex && !d.em && !d.glass && !d.two;
+      const o0 = off; off += p.n; const d = MATS[p.m], plain = !d.tex && !d.em && !d.glass && !d.two;
       const k = (SMALL.test(it[0]) ? 's' : 'f') + '|' + (plain ? 'black' : d.two ? 'leaf' : d.glass ? (d.glass > 0.55 ? 'b_green' : 'g_clear') : p.m);
-      (B[k] ||= { v: 0, i: 0, l: [] }); B[k].v += p.n; B[k].i += p.i; B[k].l.push([it, p]);
+      (B[k] ||= { v: 0, i: 0, l: [] }); B[k].v += p.n; B[k].i += p.i; B[k].l.push([it, p, o0]);
     }
   }
   for (const k in B) {
-    const b = B[k], base = k.slice(2), pos = new Float32Array(b.v * 3), nor = new Int8Array(b.v * 3), uv = new Float32Array(b.v * 2), col = new Uint8Array(b.v * 4), rm = new Uint8Array(b.v * 4), idx = new Uint32Array(b.i);
+    const b = B[k], base = k.slice(2), pos = new Float32Array(b.v * 3), nor = new Int8Array(b.v * 3), uv = new Float32Array(b.v * 2), col = new Uint8Array(b.v * 4), rm = new Uint8Array(b.v * 4), dl = new Uint8Array(b.v * 4), ll = new Uint8Array(b.v * 4), idx = new Uint32Array(b.i);
     let v = 0, x = 0;
-    for (const [[name, X, Y, Z, r, s, c], p] of b.l) {
+    for (const [[name, X, Y, Z, r, s, c], p, o0] of b.l) {
+      dl.set(VD.subarray(o0 * 4, (o0 + p.n) * 4), v * 4); ll.set(VL.subarray(o0 * 4, (o0 + p.n) * 4), v * 4);
       const co = Math.cos(r), si = Math.sin(r), d = MATS[p.m], tint = sq(c && (p.m === 'fab' || p.m === 'fab_lea') ? c : d.c), hang = HANG.test(name), pl = PLANT.test(name) && (d.two), ph = Math.abs((X * 37.7 + Y * 91.3) % 1) * 255;
       for (let i = 0; i < p.n; i++) {
         const a = i * 3, lx = p.lo[0] + p.p[a] / 65535 * p.sz[0], ly = p.lo[1] + p.p[a + 1] / 65535 * p.sz[1], lz = p.lo[2] + p.p[a + 2] / 65535 * p.sz[2], j = (v + i) * 3, q = (v + i) * 4;
@@ -197,12 +193,15 @@ function buildItems(h, items, root) {
     }
     const g = new T.BufferGeometry();
     g.setAttribute('position', new T.BufferAttribute(pos, 3)); g.setAttribute('normal', new T.BufferAttribute(nor, 3, true)); g.setAttribute('uv', new T.BufferAttribute(uv, 2));
-    g.setAttribute('aCol', new T.BufferAttribute(col, 4, true)); g.setAttribute('aRM', new T.BufferAttribute(rm, 4, true)); g.setIndex(new T.BufferAttribute(idx, 1));
+    g.setAttribute('aCol', new T.BufferAttribute(col, 4, true)); g.setAttribute('aDay', new T.BufferAttribute(dl, 4, true)); g.setAttribute('aLamp', new T.BufferAttribute(ll, 4, true)); g.setAttribute('aRM', new T.BufferAttribute(rm, 4, true)); g.setIndex(new T.BufferAttribute(idx, 1));
     const m = new T.Mesh(g, makeMat(base, h, true));
     if (MATS[base].glass) m.renderOrder = 3;
     (k[0] === 's' ? h.small : h.furn).add(m);
   }
 }
+const pixels = async u => { // картинка с данными: без цветовых профилей и прозрачности
+  const b = await createImageBitmap(await get(u, 'blob'), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }), c = document.createElement('canvas'); c.width = b.width; c.height = b.height; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(b, 0, 0); b.close(); return x.getImageData(0, 0, c.width, c.height).data;
+};
 function lmTex(url, data) { const t = loader.load(url); t.channel = 1; t.flipY = false; t.anisotropy = 4; return t; }
 const flameMat = new T.ShaderMaterial({
   transparent: true, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide, uniforms: U,
@@ -214,7 +213,7 @@ const flameMat = new T.ShaderMaterial({
   float x=abs(p.x-.5+(q-.5)*.35*p.y)*2.;float f=smoothstep(1.,.15,x+p.y*.75)*smoothstep(0.,.07,p.y)*smoothstep(1.,.3,p.y+(1.-q)*.55);
   vec3 c=mix(vec3(1.,.16,.02),vec3(1.,.72,.25),clamp(f*1.3-p.y*.3,0.,1.))*f*5.;gl_FragColor=vec4(c,f);}`,
 });
-const halls = {};
+const halls = {}, GAIN = { maroon: 0.68, sette: 0.97, city: 1.12 }; // общая яркость зала
 export const hallOf = id => halls[id];
 export function loadHall(id, y) {
   if (halls[id]) return halls[id].ready;
@@ -223,13 +222,13 @@ export function loadHall(id, y) {
   h.ready = (async () => {
     const [J, buf] = await Promise.all([track(get(`./data/${id}.json`, 'json')), track(geoFile(`./data/${id}_geo.json`))]);
     h.J = J; const geo = parseBin(buf);
-    const lm = await Promise.all(['_day.jpg', '_lamp.jpg', '_day_g.png', '_lamp_g.png'].map(s => track(new Promise((ok, no) => { const t = loader.load(`./data/${id}${s}`, () => ok(t), undefined, no); t.flipY = false; t.anisotropy = 4; }))));
+    const lm = await Promise.all(['_day.jpg', '_lamp.jpg'].map(s => track(new Promise((ok, no) => { const t = loader.load(`./data/${id}${s}`, () => ok(t), undefined, no); t.flipY = false; t.anisotropy = 4; }))));
+    const [VD, VL] = await Promise.all(['_day_v.webp', '_lamp_v.webp'].map(s => track(pixels(`./data/${id}${s}`))));
     lm[0].channel = lm[1].channel = 1;
     const y0 = J.terr ? 13 : 10.3;
     h.un = {
-      lmDay: { value: lm[0] }, lmLamp: { value: lm[1] }, gDay: { value: lm[2] }, gLamp: { value: lm[3] },
-      lmS: { value: new T.Vector2(J.lm.day[0], J.lm.lamp[0]) }, gS: { value: new T.Vector2(J.lm.day[1], J.lm.lamp[1]) },
-      gR: { value: new T.Vector4(-12, -8, 24, 8 + y0) }, gY: { value: y },
+      lmDay: { value: lm[0] }, lmLamp: { value: lm[1] }, 
+      lmS: { value: new T.Vector2(J.lm.day[0], J.lm.lamp[0]).multiplyScalar(GAIN[id] || 1) }, gS: { value: new T.Vector2(J.lm.day[1], J.lm.lamp[1]).multiplyScalar(GAIN[id] || 1) },
       bMin: { value: new T.Vector3(-12, y, -8) }, bMax: { value: new T.Vector3(12, y + J.H, J.terr ? 8 : y0 === 13 ? 8 : J.side ? 9.6 : 8) }, bPos: { value: new T.Vector3(0.6, y + 1.7, 0.2) },
     };
     for (const p of geo.room.concat(geo.glass)) {
@@ -244,7 +243,7 @@ export function loadHall(id, y) {
       h.sides[g].add(me);
     }
     await new Promise(r => setTimeout(r));
-    buildItems(h, J.items, h);
+    buildItems(h, J.items, VD, VL);
     h.fires = J.fire.map(([x, yy, z, s]) => { const f = new T.Mesh(FG, flameMat); f.position.set(x, z - 0.02, -yy + 0.06); f.scale.setScalar(s * 1.5); f.renderOrder = 4; h.group.add(f); return f; });
     if (!low || true) addSteam(h);
     h.loaded = true;

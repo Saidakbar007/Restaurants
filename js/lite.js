@@ -1,23 +1,26 @@
 // Запасной режим для браузеров без WebGL. Полёт и обзор залов: обычные картинки <img>, видеокарта им не нужна.
 // Прогулка и вид с места: круговые панорамы на canvas, который Chrome держит в памяти процессора (willReadFrequently).
-import { T, camera } from './engine.js?v=12221900';
-import { FLOORS } from './world.js?v=12221900';
-import { S } from './hall.js?v=12221900';
-const FW = 1120, FH = 630, NF = 300, NO = 60, clamp = (v, a, b) => Math.min(b, Math.max(a, v)), V = (x, y, z) => new T.Vector3(x, y, z), ease = t => t * t * (3 - 2 * t);
+import { T, camera } from './engine.js?v=12222047';
+import { FLOORS } from './world.js?v=12222047';
+import { S } from './hall.js?v=12222047';
+const FW = 1280, FH = 720, NF = 300, NO = 60, NR = 3, clamp = (v, a, b) => Math.min(b, Math.max(a, v)), V = (x, y, z) => new T.Vector3(x, y, z), ease = t => t * t * (3 - 2 * t);
 let el, cv, ctx, pins, on = {}, P = 0, tw = null, dirty = true, wait = 0;
 const data = {}, keys = {}, still = matchMedia('(prefers-reduced-motion:reduce)').matches;
 const json = async u => { const r = await fetch(u); if (!r.ok) throw new Error(u + ' ' + r.status); return r.json(); };
-const toBlob = s => { const b = atob(s), a = new Uint8Array(b.length); for (let i = 0; i < a.length; i++) a[i] = b.charCodeAt(i); return new Blob([a], { type: 'image/webp' }); };
+let turnOf = 0; // смена зала останавливает прежнюю загрузку кадров
+async function pull(list, alive = () => true) { // качаем кадры по порядку, восемь потоков
+  let i = 0; const one = async () => { while (i < list.length && alive()) { const [k, u] = list[i++]; if (raw.has(k)) continue; for (let t = 0; t < 2; t++) try { const r = await fetch(u); if (!r.ok) break; raw.set(k, await r.blob()); dirty = true; break; } catch { await new Promise(q => setTimeout(q, 600)); } } }; await Promise.all(Array.from({ length: 8 }, one));
+}
+const spread = (n, st) => { const o = []; for (let g = st; g >= 1; g /= 2) for (let i = 0; i < n; i += g) if (g === st || i % (g * 2)) o.push(i); return o; }; // сначала редкие кадры, потом промежуточные
 
 // ---------- кадры: сжатые лежат в памяти, картинок одновременно не больше 40
 const raw = new Map(), pics = new Map(); let tick = 0;
-const pack = (k, list, idx) => list.forEach((s, i) => raw.set(k + (idx ? idx[i] : i), toBlob(s)));
 function frame(k) {
   const e = pics.get(k); if (e) { e.t = ++tick; return e.ok ? e : null; } if (!raw.has(k)) return null;
   const i = new Image(FW, FH), n = { t: ++tick, k, i, ok: false, url: URL.createObjectURL(raw.get(k)) }; i.alt = ''; i.draggable = false; i.src = n.url; pics.set(k, n); const done = () => { n.ok = true; dirty = true; }; i.decode().then(done, () => { if (i.complete && i.naturalWidth) done(); else { URL.revokeObjectURL(n.url); pics.delete(k); } });
   if (pics.size > 40) { const o = [...pics.values()].filter(x => x.ok && !x.i.isConnected).sort((a, c) => a.t - c.t)[0]; if (o) { URL.revokeObjectURL(o.url); pics.delete(o.k); } } return null;
 }
-function near(k, i, n, wrap) { // нужный кадр, а пока он распаковывается, ближайший готовый
+function near(k, i, n, wrap) { //нужный кадр, а пока он распаковывается, ближайший готовый
   const f = j => wrap ? (j % n + n) % n : j; let asked = false; for (let d = 0; d < 14; d++) for (const s of d ? [d, -d] : [0]) { const q = k + f(i + s); if (!raw.has(q)) continue; if (!asked) { asked = true; const b = frame(q); if (b) return b; } else if (pics.get(q)?.ok) return pics.get(q); } return null;
 }
 let shown = [];
@@ -40,7 +43,7 @@ export function init(canvas, layer) {
   const move = e => {
     if (!S.id || !pts.has(e.pointerId)) return; const p = pts.get(e.pointerId), dx = e.clientX - p[0], dy = e.clientY - p[1]; moved += Math.abs(dx) + Math.abs(dy); pts.set(e.pointerId, [e.clientX, e.clientY]); if (tw) return;
     if (pts.size === 2) { const [a, b] = [...pts.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (S.mode === 'orbit') { zoomAt(d / pinch, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2); O.x += dx / 2; O.y += dy / 2; } else zoom((pinch - d) * 0.12); pinch = d; return; }
-    if (S.mode === 'orbit') { if (e.buttons === 2) O.x += dx; else O.va = -dx * 0.022 * (1 / O.z), O.a += O.va; O.y += dy; } else { const k = 0.0042 * E.fov / 60; E.yaw += dx * k; E.pitch = clamp(E.pitch + dy * k, -1.2, 1.2); lastTurn = performance.now(); }
+    if (S.mode === 'orbit') { if (e.buttons === 2) O.x += dx; else O.va = -dx * 0.022 * (1 / O.z), O.a += O.va, O.r = clamp(O.r + dy * 0.006, -0.4, NR - 0.6), O.z > 1.02 && (O.y += dy * 0.35); } else { const k = 0.0042 * E.fov / 60; E.yaw += dx * k; E.pitch = clamp(E.pitch + dy * k, -1.2, 1.2); lastTurn = performance.now(); }
     dirty = true;
   };
   const up = e => { if (!S.id) return; const n = pts.size; pts.delete(e.pointerId); if (e.type === 'pointerup' && moved < 8 && n === 1 && !tw) tap(e.clientX, e.clientY); };
@@ -50,27 +53,29 @@ export function init(canvas, layer) {
 }
 export const setHooks = o => { on = o; };
 export async function loadFly(cb) {
-  const one = async i => { const d = await json(`./lite/fly${i}.json`); pack('f', d.b, d.k); dirty = true; }; await one(0); cb?.();
-  (async () => { for (let i = 1; i < 6; i++) await one(i).catch(() => {}); })();
+  const l = spread(NF, 8).map(i => ['f' + i, `./lite/fly/${i}.webp`]), n = Math.ceil(NF / 8); const t = setInterval(() => cb?.(Math.min(1, raw.size / n)), 120); await pull(l.slice(0, n)); clearInterval(t); cb?.(1); if (!raw.size) throw new Error('нет кадров полёта'); fly = l.slice(n); pull(fly, () => !S.id);
 }
+let fly = [];
 export const has = id => !!data[id];
 async function load(id) {
-  if (data[id]) return data[id]; const [J, m, e] = await Promise.all([json(`./data/${id}.json`), json(`./lite/${id}.json`), json(`./lite/${id}_e.json`)]); pack(id + 'e', e);
-  for (const t of J.tables) { t.r = Math.max(...t.size) / 2; t.seat = [t.seat[0]]; } const h = data[id] = { J, y: FLOORS[id], m, id };
-  json(`./lite/${id}_d.json`).then(d => { pack(id + 'd', d); dirty = true; }).catch(() => {}); return h;
+  const me = ++turnOf, ring = (m, r) => spread(NO, 4).map(i => [`${id}${m}${r}_${i}`, `./lite/${id}/${m}${r}_${i}.webp`]), first = ring('e', 1); let h = data[id];
+  if (!h) { const [J, m] = await Promise.all([json(`./data/${id}.json`), json(`./lite/${id}.json`)]); for (const t of J.tables) { t.r = Math.max(...t.size) / 2; t.seat = [t.seat[0]]; } h = { J, y: FLOORS[id], m, id }; }
+  await pull(first.slice(0, NO / 4)); if (!raw.has(first[0][0])) throw new Error('нет кадров зала'); data[id] = h;
+  pull([...first.slice(NO / 4), ...ring('d', 1), ...ring('e', 0), ...ring('e', 2), ...ring('d', 0), ...ring('d', 2)], () => me === turnOf); return h;
 }
 
-// ---------- обзор: 60 кадров по кругу, день и вечер накладываются
-const O = { a: 0, va: 0, z: 1, x: 0, y: 0 }, cam = new T.PerspectiveCamera(42, FW / FH, 0.1, 300);
+// ---------- обзор: три высоты по 60 кадров, день и вечер накладываются
+const O = { a: 0, va: 0, r: 1, z: 1, x: 0, y: 0 }, cam = new T.PerspectiveCamera(42, FW / FH, 0.1, 300);
 const cover = () => { const W = innerWidth, H = innerHeight, s = Math.max(W / FW, H / FH) * O.z; const mx = Math.max(0, (FW * s - W) / 2), my = Math.max(0, (FH * s - H) / 2); O.x = clamp(O.x, -mx, mx); O.y = clamp(O.y, -my, my); return { s, ox: (W - FW * s) / 2 + O.x, oy: (H - FH * s) / 2 + O.y }; };
+const ringOf = () => { const w = clamp(Math.round(O.r), 0, NR - 1); return raw.has(S.id + 'e' + w + '_0') ? w : 1; };
 const idx = () => ((Math.round(O.a) % NO) + NO) % NO;
-function orbCam() { const h = S.h, m = h.m.orb, a = idx() * 2 * Math.PI / NO, [x, y, z] = m.v; cam.fov = m.fov; cam.aspect = FW / FH; cam.position.set(m.t[0] + x * Math.cos(a) + z * Math.sin(a), m.t[1] + y, m.t[2] - x * Math.sin(a) + z * Math.cos(a)); cam.lookAt(...m.t); cam.updateProjectionMatrix(); cam.updateMatrixWorld(); }
+function orbCam() { const h = S.h, m = h.m.orb, a = idx() * 2 * Math.PI / NO, [x, y, z] = m.r[ringOf()]; cam.fov = m.fov; cam.aspect = FW / FH; cam.position.set(m.t[0] + x * Math.cos(a) + z * Math.sin(a), m.t[1] + y, m.t[2] - x * Math.sin(a) + z * Math.cos(a)); cam.lookAt(...m.t); cam.updateProjectionMatrix(); cam.updateMatrixWorld(); }
 function zoomAt(k, x, y) { const z = clamp(O.z * k, 1, 3.2), q = z / O.z, cx = x - innerWidth / 2, cy = y - innerHeight / 2; O.x = cx - (cx - O.x) * q; O.y = cy - (cy - O.y) * q; O.z = z; cover(); dirty = true; }
 export function zoom(d) { if (S.mode === 'orbit') { const z = clamp(O.z * Math.exp(-d * 0.045), 1, 3.2), a = { ...O }, q = z / O.z; run(260, k => { O.z = a.z + (z - a.z) * k; const r = 1 + (q - 1) * k; O.x = a.x * r; O.y = a.y * r; }); } else { E.fov = clamp(E.fov + d, 30, 84); dirty = true; } }
 function run(ms, step, done) { if (still) ms = 1; tw = { t: 0, ms, step, done }; }
 
 // ---------- панорама: куб из шести граней рисуется треугольниками на обычном canvas
-const E = { yaw: 0, pitch: 0, fov: 70, p: V(0, 0, 0), q: null }; let cube = null, cubeKey = '', old = null, fade = 1; const G = 896, N = 14;
+const E = { yaw: 0, pitch: 0, fov: 70, p: V(0, 0, 0), q: null }; let cube = null, cubeKey = '', old = null, fade = 1; const G = 1024, N = 14;
 const getImg = async u => { const i = new Image(); i.src = u; await i.decode(); return createImageBitmap(i); };
 async function show(name, dayToo) {
   const url = m => `./lite/${S.id}/${name}_${m}.webp`, key = S.id + name; cubeKey = key; let e; document.body.classList.add('busy'); try { e = await getImg(url('e')); } catch { return false; } finally { document.body.classList.remove('busy'); } if (cubeKey !== key) { e.close(); return false; }
@@ -95,10 +100,10 @@ function tri(c, im, i, j, k, u, v, ux, uy, vx, vy, W, H, ox, oy) { // треуг
   c.save(); c.beginPath(); c.moveTo(...o(x0, y0)); c.lineTo(...o(x1, y1)); c.lineTo(...o(x2, y2)); c.closePath(); c.clip(); c.transform(a, b, p, q, x0 - a * u - p * v, y0 - b * u - q * v);
   const l = Math.max(ox, Math.min(u, u + ux) - 3), t = Math.max(oy, Math.min(v, v + vy) - 3), w = Math.min(ox + G, Math.max(u, u + ux) + 3) - l, h = Math.min(oy + G, Math.max(v, v + vy) + 3) - t; c.drawImage(im, l, t, w, h, l, t, w, h); c.restore();
 }
-let tmp = null;
+let tmp = null, stepIn = 1; // stepIn: при переходе старый вид наплывает, как шаг вперёд
 const look = (from, to) => { const d = to.clone().sub(from).normalize(); return [Math.atan2(-d.x, -d.z), -Math.asin(d.y)]; }, L = (x, y, z) => V(x, S.h.y + z, -y);
 const spots = () => S.h.m.w, wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
-async function go(i, face) { const w = spots()[i]; E.q = i; const [y, p] = face ? look(V(...w), face) : [E.yaw, E.pitch]; if (await show('w' + i, true)) { E.p.set(...w); E.yaw = y; E.pitch = p; dirty = true; } }
+async function go(i, face) { const w = spots()[i], ax = w[0] - E.p.x, az = w[2] - E.p.z; stepIn = -ax * Math.sin(E.yaw) - az * Math.cos(E.yaw) > 0 ? 1 : 0; E.q = i; const [y, p] = face ? look(V(...w), face) : [E.yaw, E.pitch]; if (await show('w' + i, true)) { E.p.set(...w); E.yaw = y; E.pitch = p; dirty = true; } }
 const nearest = (x, z, skip) => { let b = -1, bd = 1e9; spots().forEach((w, i) => { if (i === skip) return; const d = Math.hypot(w[0] - x, w[2] - z); if (d < bd) { bd = d; b = i; } }); return b; };
 function step1(fx, fy) { // шаг в сторону взгляда: ближайшая точка в этом направлении
   const s = Math.sin(E.yaw), c = Math.cos(E.yaw), dx = -s * fy + c * fx, dz = -c * fy - s * fx, l = Math.hypot(dx, dz) || 1; let b = -1, bs = 1e9; spots().forEach((w, i) => { if (i === E.q) return; const x = w[0] - E.p.x, z = w[2] - E.p.z, d = Math.hypot(x, z), k = (x * dx + z * dz) / l / d; if (k > 0.45 && d / k < bs) { bs = d / k; b = i; } }); wait = 0.7; if (b >= 0) go(b);
@@ -106,8 +111,8 @@ function step1(fx, fy) { // шаг в сторону взгляда: ближа�
 let stick = { x: 0, y: 0 }; export const setStick = (x, y) => { stick = { x, y }; };
 
 // ---------- то же управление, что и в 3D
-export async function enter(id, tod) { S.busy = true; const h = await load(id); Object.assign(S, { id, h, table: null, busy: false, mode: null }); buildPins(); time(tod ?? S.tod); Object.assign(O, { a: 0, va: 0, z: 1, x: 0, y: 0 }); mode('orbit'); return h; }
-export function leave() { S.id = null; S.mode = null; S.table = null; S.h = null; pins.textContent = ''; drop(); old = null; cubeKey = ''; tw = null; dirty = true; }
+export async function enter(id, tod) { S.busy = true; const h = await load(id); Object.assign(S, { id, h, table: null, busy: false, mode: null }); buildPins(); time(tod ?? S.tod); Object.assign(O, { a: 0, va: 0, r: 1, z: 1, x: 0, y: 0 }); mode('orbit'); return h; }
+export function leave() { S.id = null; S.mode = null; S.table = null; S.h = null; turnOf++; pins.textContent = ''; drop(); if (fly.length) pull(fly, () => !S.id); old = null; cubeKey = ''; tw = null; dirty = true; }
 export function time(t) { S.tod = t; dirty = true; }
 export function mode(m) {
   if (S.mode === m && m !== 'seat') return; S.mode = m; const c = S.h.J.cam; if (m === 'orbit') { drop(); old = null; cubeKey = ''; } dirty = true;
@@ -118,6 +123,9 @@ export function select(t) {
   if (S.mode === 'orbit') { orbCam(); const v = L(t.x, t.y, 0.7).project(cam), z = 2.1, s = Math.max(innerWidth / FW, innerHeight / FH) * z, a = { ...O }, x = -v.x / 2 * FW * s, y = v.y / 2 * FH * s - (innerWidth < 700 ? innerHeight * 0.18 : 0); run(700, k => { O.z = a.z + (z - a.z) * k; O.x = a.x + (x - a.x) * k; O.y = a.y + (y - a.y) * k; }); }
   else if (S.mode === 'walk') go(nearest(t.x, -t.y), L(t.x, t.y, 0.75)); else sit();
 }
+export const walkTo = (x, y) => { if (S.mode !== 'walk') { S.table = null; S.mode = 'walk'; on.mode?.('walk'); } const i = nearest(x, -y); if (i >= 0) go(i); };
+export const turn = a => { if (tw) return; if (S.mode === 'orbit') O.a += a / 6.2832 * NO; else { E.yaw += a; E.pitch *= 0.995; if (Math.abs(a) > 0.02) lastTurn = performance.now(); } dirty = true; };
+export const me = () => S.mode === 'orbit' ? null : { x: E.p.x, y: -E.p.z, a: E.yaw };
 export function sit() { const t = S.table; if (!t) return; if (S.mode !== 'seat') mode('seat'); S.seat = 0; E.fov = innerWidth < innerHeight ? 80 : 66; const p = V(...S.h.m.s[t.id]), c = L(t.x, t.y, 0.98), o = c.sub(p).setY(0).normalize(), to = p.clone().add(o.multiplyScalar(3)); to.y = p.y - 0.42; const [y, q] = look(p, to); show('s' + t.id).then(ok => { if (ok) { E.p.copy(p); E.yaw = y; E.pitch = q; dirty = true; } }); on.seat?.(0, 1); }
 export function step(d) { const a = S.h.J.tables.filter(t => !S.filter || S.filter(t)); if (!a.length) return; select(a[(a.indexOf(S.table) + d + a.length) % a.length]); }
 export const paint = f => { S.pins?.forEach(p => { if (p.t) p.b.className = 'pin ' + f(p.t) + (p.t === S.table ? ' on' : ''); }); dirty = true; };
@@ -136,9 +144,9 @@ function tap(x, y) {
 let pt = 0, mixed = false, rough = false, lastTurn = 0; export const setP = p => { if (Math.abs(p - P) > 1e-5) { dirty = true; if (Math.abs(p - P) > 1e-4) pt = performance.now(); } P = p; };
 export function update(dt) {
   if (tw) { tw.t = Math.min(1, tw.t + dt * 1000 / tw.ms); tw.step(ease(tw.t)); dirty = true; if (tw.t >= 1) { const d = tw.done; tw = null; d?.(); } }
-  if (old) { fade = Math.min(1, fade + dt / 0.45); dirty = true; if (fade >= 1) old = null; }
+  if (old) { fade = Math.min(1, fade + dt / 0.6); dirty = true; if (fade >= 1) old = null; }
   wait -= dt; let fx = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0), fy = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0); if (Math.hypot(stick.x, stick.y) > 0.6) { fx += stick.x; fy -= stick.y; }
-  if (S.mode === 'orbit') { if (fx) { O.a += fx * dt * 14; dirty = true; } if (Math.abs(O.va) > 0.004) { O.va *= Math.exp(-dt * 5); O.a += O.va * dt * 20; dirty = true; } } else if (S.mode === 'walk' && (fx || fy) && wait <= 0) step1(fx, fy);
+  if (S.mode === 'orbit') { if (fy) { O.r = clamp(O.r + fy * dt * 2.6, -0.4, NR - 0.6); dirty = true; } if (fx) { O.a += fx * dt * 14; dirty = true; } if (Math.abs(O.va) > 0.004) { O.va *= Math.exp(-dt * 5); O.a += O.va * dt * 20; dirty = true; } } else if (S.mode === 'walk' && (fx || fy) && wait <= 0) step1(fx, fy);
 }
 export function render() {
   const go_ = performance.now() - pt < 180; if (mixed && !go_ && !S.id) dirty = true; // стоим на месте: показываем один чистый кадр
@@ -148,10 +156,10 @@ export function render() {
     eyeCam(); size(); const w = cv.width, h = cv.height, n = ease(clamp((S.tod - 0.15) / 0.55, 0, 1)); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.imageSmoothingQuality = 'medium';
     if (cube) { drawCube(ctx, cube.e, w, h); if (cube.d && n < 1) { tmp ||= document.createElement('canvas'); if (tmp.width !== w || tmp.height !== h) { tmp.width = w; tmp.height = h; } const c = tmp.getContext('2d', { alpha: false, willReadFrequently: true }); c.imageSmoothingQuality = 'medium'; drawCube(c, cube.d, w, h); ctx.globalAlpha = 1 - n; ctx.drawImage(tmp, 0, 0); ctx.globalAlpha = 1; } }
     if (cube && cv.hidden) { cv.hidden = false; clear(); }
-    if (old && cube) { ctx.globalAlpha = 1 - ease(fade); ctx.drawImage(old, 0, 0, w, h); ctx.globalAlpha = 1; }
+    if (old && cube) { const z = 1 + 0.22 * ease(fade) * stepIn; ctx.globalAlpha = 1 - ease(fade); ctx.drawImage(old, (w - w * z) / 2, (h - h * z) / 2, w * z, h * z); ctx.globalAlpha = 1; }
   } else {
 cv.hidden = true;
-    if (S.id) { const c = cover(), i = idx(), n = ease(clamp((S.tod - 0.15) / 0.55, 0, 1)); orbCam(); lay([[near(S.id + 'e', i, NO, true), 1], n < 1 ? [near(S.id + 'd', i, NO, true), 1 - n] : [null]], c); }
+    if (S.id) { const c = cover(), i = idx(), n = ease(clamp((S.tod - 0.15) / 0.55, 0, 1)), q = ringOf(); orbCam(); lay([[near(S.id + 'e' + q + '_', i, NO, true), 1], n < 1 ? [near(S.id + 'd' + q + '_', i, NO, true), 1 - n] : [null]], c); }
     else { const s = Math.max(W / FW, H / FH), c = { s, ox: (W - FW * s) / 2, oy: (H - FH * s) / 2 }; if (W < H) c.ox -= FW * s * (P < 0.12 ? 0.10 : P > 0.93 ? 0.14 * (P - 0.93) / 0.07 : 0); const f = P * (NF - 1), i = go_ ? Math.floor(f) : Math.round(f), a = go_ ? f - i : 0; mixed = a > 0.02; lay([[near('f', i, NF), 1], a > 0.02 ? [frame('f' + (i + 1)), a] : [null]], c); for (let k = 2; k < 7; k++) if (raw.has('f' + (i + k))) frame('f' + (i + k)); }
   }
   if (!S.id) return; const o = S.mode === 'orbit', c = o ? cover() : null;

@@ -1,5 +1,5 @@
 // Внешний мир: башня с ресторанами, город, небо, фонари и машины. Всё рисуется своими шейдерами, без источников света three.js.
-import { T, scene, U, low } from './engine.js?v=12221900';
+import { T, scene, U, low } from './engine.js?v=12222047';
 
 export const W = { tod: U.uTod, uT: U.uT };
 export const FLOORS = { maroon: 0.15, sette: 10.4, ember: 44.4, city: 78 };
@@ -16,9 +16,9 @@ vec3 sky(vec3 d){ float y=max(d.y,0.);
   vec3 c=mix(h,m,smoothstep(0.,.22,y)); c=mix(c,z,smoothstep(.12,.75,y));
   float s=max(dot(d,normalize(vec3(-.8,mix(.5,.02,smoothstep(0.,.5,tod)),-.45))),0.); c+=k3(vec3(1.,.85,.6),vec3(1.5,.55,.18),vec3(0.))*(pow(s,60.)*.7+pow(s,6.)*.22);
   return c; }
-vec3 fogc(vec3 c,vec3 w){ vec3 v=w-cameraPosition; float f=1.-exp(-pow(length(v)*.00135,1.35)); vec3 d=normalize(v); d.y=.015; return mix(c,sky(d)*.95,f)*mix(.8,1.,night()); }
-vec3 amb(vec3 n){ return k3(vec3(.27,.35,.49),vec3(.24,.22,.34),vec3(.030,.040,.085))*(.62+.38*n.y); }
-vec3 sun(vec3 n){ return k3(vec3(2.5,2.08,1.55),vec3(.95,.42,.2),vec3(0.))*max(dot(n,sunD),0.); }`;
+vec3 fogc(vec3 c,vec3 w){ vec3 v=w-cameraPosition; float f=1.-exp(-pow(length(v)*.00098,1.5)); vec3 d=normalize(v); d.y=.015; return mix(c,sky(d)*.95,f)*mix(.62,.76,night()); }
+vec3 amb(vec3 n){ return k3(vec3(.20,.27,.40),vec3(.21,.20,.33),vec3(.030,.040,.085))*(.62+.38*n.y); }
+vec3 sun(vec3 n){ return k3(vec3(2.7,2.15,1.45),vec3(1.5,.68,.3),vec3(0.))*max(dot(n,sunD),0.); }`;
 const V = `varying vec3 vw,vn,vo;varying vec4 vi;
 #ifdef INST
 attribute vec4 inst;
@@ -35,7 +35,7 @@ const mk = (frag, o = {}, inst) => new T.ShaderMaterial({ uniforms: { ...W, ...(
 
 const lampGlow = `vec3 glow(vec3 w,vec3 n){ // тёплый свет у входа
   vec3 g=vec3(0.);for(int i=0;i<5;i++){vec3 L=vec3(-10.+float(i)*5.+1.,6.3,10.8)-w;float d=dot(L,L);g+=vec3(1.,.62,.3)*max(dot(n,normalize(L)),0.)*30./(d+12.);}return g*(.18+.95*night());}`;
-const plain = (c, k = 0) => mk(`uniform vec3 col;${lampGlow} void main(){vec3 n=normalize(vn);vec3 c=col*(amb(n)+sun(n)${k ? '+glow(vw,n)' : ''});gl_FragColor=vec4(fogc(c,vw),1.);}`, { uniforms: { col: { value: new T.Color(c) } } });
+const plain = (c, k = 0) => mk(`uniform vec3 col;${lampGlow} void main(){vec3 n=normalize(vn);vec3 c=col*(amb(n)+sun(n)${k ? '+glow(vw,n)' : ''});c*=.94+.10*h2(floor(vec2(vw.x+vw.z,vw.y)/vec2(3.44,.5)));if(n.y<-.5)c*=.55;gl_FragColor=vec4(fogc(c,vw),1.);}`, { uniforms: { col: { value: new T.Color(c) } } });
 const stone = mk(`${lampGlow} void main(){vec3 n=normalize(vn);vec2 q=abs(n.y)>.5?vw.xz:abs(n.x)>.5?vw.zy:vw.xy;vec2 g=q/vec2(1.6,.8);vec2 f=fract(g);float j=step(.985,f.x)+step(.97,f.y);vec3 col=vec3(.60,.545,.465)*(.88+.16*h2(floor(g)))*(1.-.35*min(j,1.));
   gl_FragColor=vec4(fogc(col*(amb(n)+sun(n)+glow(vw,n)),vw),1.);}`);
 const glassFn = `
@@ -65,7 +65,7 @@ export function buildWorld() {
     if(q.y>.02){vec2 p=q.xz/(q.y+.18)*1.6+uT*.004;float f=n2(p)*.5+n2(p*2.1)*.26+n2(p*4.3)*.14+n2(p*9.)*.08;float k=smoothstep(.5,.82,f)*smoothstep(.02,.2,q.y)*.75;c=mix(c,k3(vec3(1.25,1.2,1.15),vec3(1.1,.48,.40),vec3(.04,.045,.08)),k);
       vec2 g=q.xz/(q.y+.4)*190.;vec2 ig=floor(g);float s=h2(ig);if(s>.985)c+=smoothstep(.35,.0,length(fract(g)-.5))*(.5+.5*sin(uT*2.+s*900.))*smoothstep(.6,1.,tod)*.9*(1.-k);}
     float a=atan(q.x,-q.z);float ridge=.035+.03*sin(a*7.)*sin(a*3.1+1.)+.016*sin(a*23.)+.008*sin(a*61.);if(q.z<.4&&q.y<ridge&&q.y>-.02){float sn=smoothstep(ridge-.03,ridge,q.y);c=mix(c*.72,k3(vec3(.80,.86,.95),vec3(.72,.42,.40),vec3(.04,.05,.10)),sn*.55);}
-    gl_FragColor=vec4(c,1.);}` }));
+    gl_FragColor=vec4(c*.76,1.);}` }));
   dome.renderOrder = -10; dome.frustumCulled = false; world.add(dome);
   // земля и дороги
   const ground = new T.Mesh(new T.PlaneGeometry(4400, 4400).rotateX(-Math.PI / 2), mk(`${lampGlow} void main(){vec2 p=vw.xz-vec2(0.,38.);vec2 g=vec2(64.,56.);vec2 f=abs(fract(p/g+.5)-.5)*g;vec2 c=floor(p/g+.5);float rd=min(f.x,f.y);float road=1.-smoothstep(6.8,7.2,rd);float side=1.-smoothstep(9.8,10.2,rd);
@@ -115,7 +115,7 @@ export function buildWorld() {
     }
     const G = new T.BufferGeometry(); G.setAttribute('position', new T.Float32BufferAttribute(P, 3)); G.setAttribute('normal', new T.Float32BufferAttribute(N, 3)); G.setAttribute('uv', new T.Float32BufferAttribute(Q, 2)); G.setIndex(I); return G;
   };
-  const leafM = mk(`uniform sampler2D lf;varying vec2 vq; ${lampGlow} void main(){vec4 t=texture2D(lf,vq);if(t.a<.42)discard;vec3 n=normalize(vn);float r=vi.x;float in_=smoothstep(.1,.5,length(vo)/max(vi.y,.1));vec3 c=mix(vec3(.13,.24,.06),vec3(.28,.33,.10),r)*(.45+.75*t.r)*(.35+.65*in_);gl_FragColor=vec4(fogc(c*(amb(n)+sun(n)*1.15+glow(vw,n)*.6+vec3(.5,.28,.1)*night()*.35*max(0.,-n.y+.3)),vw),1.);}`, { side: T.DoubleSide, uniforms: { lf: { value: lt } } }, true);
+  const leafM = mk(`uniform sampler2D lf;varying vec2 vq; ${lampGlow} void main(){vec4 t=texture2D(lf,vq);if(t.a<.42)discard;vec3 n=normalize(vn);float r=vi.x;float in_=smoothstep(.1,.5,length(vo)/max(vi.y,.1));vec3 c=mix(vec3(.07,.16,.04),vec3(.17,.23,.06),r)*(.4+.8*t.r)*(.22+.78*in_)*(.55+.45*smoothstep(-.5,.5,vo.y/max(vi.y,.1)));gl_FragColor=vec4(fogc(c*(amb(n)+sun(n)*1.15+glow(vw,n)*.6+vec3(.5,.28,.1)*night()*.35*max(0.,-n.y+.3)),vw),1.);}`, { side: T.DoubleSide, uniforms: { lf: { value: lt } } }, true);
   leafM.vertexShader = V.replace('void main(){', 'varying vec2 vq;uniform float uT;void main(){vq=uv;').replace('p=modelMatrix*p;', 'p.x+=sin(uT*1.1+p.y*.8+p.z)*.04;p=modelMatrix*p;');
   TR.forEach(t => { t[7] = t[4]; });
   for (const [f, n] of [[t => Math.hypot(t[0], t[2]) < 120, low ? 110 : 170], [t => Math.hypot(t[0], t[2]) >= 120, 26]]) { const l = TR.filter(f), m = inst(l, leafM, true), g = crown(n); g.setAttribute('inst', m.geometry.attributes.inst); if (n === 26) g.scale(1.15, 1.15, 1.15); m.geometry = g; world.add(m); }

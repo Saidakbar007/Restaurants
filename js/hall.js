@@ -1,6 +1,6 @@
 // Режим зала: обзор сверху, прогулка от первого лица, вид из-за стола, выбор столов.
-import { T, camera, scene, renderer, U, setTime, captureEnv, loadHall, hallOf, touch } from './engine.js?v=12221900';
-import { world, tower, FLOORS } from './world.js?v=12221900';
+import { T, camera, scene, renderer, U, setTime, captureEnv, loadHall, hallOf, touch } from './engine.js?v=12222047';
+import { world, tower, FLOORS } from './world.js?v=12222047';
 import { OrbitControls } from '../vendor/OrbitControls.js';
 const V = (x, y, z) => new T.Vector3(x, y, z), ease = t => t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2, clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 export const S = { id: null, h: null, mode: null, table: null, seat: 0, tod: 0.05, busy: false };
@@ -78,6 +78,9 @@ export function sit(i) {
 export function step(d) { const a = S.h.J.tables.filter(t => !S.filter || S.filter(t)); if (!a.length) return; const i = a.indexOf(S.table), t = a[(i + d + a.length) % a.length]; select(t); }
 const lim = () => ({ x: 11.5, n: 7.5, s: S.h.J.terr ? -12.5 : S.id === 'city' ? -9.4 : -7.5 });
 export const orb = () => orbit;
+export const me = () => S.mode === 'orbit' || !S.h ? null : { x: camera.position.x, y: -camera.position.z, a: yaw };
+export const turn = a => { if (tween) return; if (S.mode === 'orbit') { const v = camera.position.clone().sub(orbit.target).applyAxisAngle(V(0, 1, 0), a); camera.position.copy(orbit.target).add(v); } else { yaw += a; pitch *= 0.995; } };
+export function walkTo(x, y) { const p = free(clamp(x, -11.4, 11.4), clamp(y, lim().s + 0.1, 7.4)); if (S.mode !== 'walk') { S.table = null; mode('walk'); } const P = L(p[0], p[1], 1.62), d = Math.hypot(P.x - camera.position.x, P.z - camera.position.z); near(look(P, L(...(d > 1 && !tween ? [2 * P.x - camera.position.x, camera.position.z - 2 * P.z] : [0, 0]), 1.2))); fly(P, [yaw, pitch], Math.min(2600, 700 + d * 170)); }
 export function hit(x, y, r = 0.2) { for (const b of S.h.J.block) if (x > b[0] - r && x < b[2] + r && y > b[1] - r && y < b[3] + r) return true; const l = lim(); return Math.abs(x) > l.x || y > l.n || y < l.s; }
 function free(x, y) { for (let r = 0; r < 5; r += 0.25) for (let a = 0; a < 12; a++) { const p = [x + Math.cos(a / 12 * 6.283) * r, y + Math.sin(a / 12 * 6.283) * r]; if (!hit(...p)) return p; } return [x, y]; }
 const ray = new T.Raycaster(), plane = new T.Plane(V(0, 1, 0), 0), hp = V();

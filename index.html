@@ -8,7 +8,7 @@
 <link rel="icon" href="data:,">
 <meta name="theme-color" content="#0c1114">
 <link rel="preload" href="./fonts/forum-cyrillic-400-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="./style.css?v=12221900">
+<link rel="stylesheet" href="./style.css?v=12222047">
 </head>
 <body>
 <canvas id="gl" aria-label="3D-сцена: башня с ресторанами и залы"></canvas>
@@ -44,18 +44,20 @@
 <div id="hall" hidden>
   <div id="pins"></div>
   <div class="htop"><button class="ib" id="back" aria-label="Выйти из зала"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><div class="hname"><b id="hn"></b><span id="hp"></span></div><div id="sw" class="tabs"></div>
-    <div class="hact"><button class="btn sm" id="omenu">Меню</button><button class="btn sm" id="ophoto">Фото</button></div></div>
+    <div class="hact"><button class="btn sm" id="oplan" aria-pressed="true">План</button><button class="btn sm" id="omenu">Меню</button><button class="btn sm" id="ophoto">Фото</button></div></div>
   <div id="filter"><label><span>Гостей</span><select id="fg"><option>1</option><option selected>2</option><option>3</option><option>4</option><option>6</option><option>8</option><option>10</option><option>12</option></select></label><label><span>День</span><select id="fd"></select></label><label><span>Время</span><select id="ft"></select></label></div>
   <div class="hbot">
     <div class="modes" role="group" aria-label="Режим просмотра"><button data-m="orbit">Обзор</button><button data-m="walk">Прогулка</button><button data-m="seat">За столом</button></div>
+    <button class="btn" id="tour" aria-pressed="false">Экскурсия</button>
     <label class="tod"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/></svg><input type="range" id="tod" min="0" max="100" value="80" aria-label="Время суток"><svg viewBox="0 0 24 24"><path d="M19 14.5A8 8 0 0 1 9.5 5a8 8 0 1 0 9.5 9.5z"/></svg></label>
     <div class="zoom"><button class="ib" id="zi" aria-label="Приблизить"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button><button class="ib" id="zo" aria-label="Отдалить"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button></div>
   </div>
+  <div id="planbox"><svg id="plan" role="img" aria-label="План зала: нажмите на стол или на место в зале"></svg><p><i class="ok"></i>свободен<i class="no"></i>занят</p></div>
   <p id="tip" role="status"></p>
   <div id="stick"><i></i></div>
   <aside id="card" aria-label="Выбранный стол" hidden></aside>
   <aside id="drawer" role="dialog" aria-label="Меню и фото" hidden><button class="ib" id="dclose" aria-label="Закрыть"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button><div id="dbody"></div></aside>
 </div>
-<script type="module" src="./js/main.js?v=12221900"></script>
+<script type="module" src="./js/main.js?v=12222047"></script>
 </body>
 </html>
