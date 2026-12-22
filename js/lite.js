@@ -1,34 +1,46 @@
-// Запасной режим для браузеров без WebGL: те же залы и полёт готовыми кадрами, прогулка и вид с места на круговых панорамах.
-import { T, camera } from './engine.js';
-import { FLOORS } from './world.js';
-import { S } from './hall.js';
+// Запасной режим для браузеров без WebGL. Полёт и обзор залов: обычные картинки <img>, видеокарта им не нужна.
+// Прогулка и вид с места: круговые панорамы на canvas, который Chrome держит в памяти процессора (willReadFrequently).
+import { T, camera } from './engine.js?v=12221900';
+import { FLOORS } from './world.js?v=12221900';
+import { S } from './hall.js?v=12221900';
 const FW = 1120, FH = 630, NF = 300, NO = 60, clamp = (v, a, b) => Math.min(b, Math.max(a, v)), V = (x, y, z) => new T.Vector3(x, y, z), ease = t => t * t * (3 - 2 * t);
-let el, ctx, pins, on = {}, P = 0, tw = null, dirty = true, wait = 0;
+let el, cv, ctx, pins, on = {}, P = 0, tw = null, dirty = true, wait = 0;
 const data = {}, keys = {}, still = matchMedia('(prefers-reduced-motion:reduce)').matches;
 const json = async u => { const r = await fetch(u); if (!r.ok) throw new Error(u + ' ' + r.status); return r.json(); };
 const toBlob = s => { const b = atob(s), a = new Uint8Array(b.length); for (let i = 0; i < a.length; i++) a[i] = b.charCodeAt(i); return new Blob([a], { type: 'image/webp' }); };
 
-// ---------- кадры: сжатые лежат в памяти, распаковано не больше 36
-const raw = new Map(), bmp = new Map(); let tick = 0;
+// ---------- кадры: сжатые лежат в памяти, картинок одновременно не больше 40
+const raw = new Map(), pics = new Map(); let tick = 0;
 const pack = (k, list, idx) => list.forEach((s, i) => raw.set(k + (idx ? idx[i] : i), toBlob(s)));
 function frame(k) {
-  const e = bmp.get(k); if (e) { e.t = ++tick; return e.b; } if (!raw.has(k)) return null; const n = { t: ++tick, b: null }; bmp.set(k, n);
-  createImageBitmap(raw.get(k)).then(b => { n.b = b; dirty = true; if (bmp.size > 36) { const o = [...bmp].filter(x => x[1].b).sort((a, c) => a[1].t - c[1].t)[0]; if (o && o[1] !== n) { o[1].b.close(); bmp.delete(o[0]); } } }, () => bmp.delete(k));
-  return null;
+  const e = pics.get(k); if (e) { e.t = ++tick; return e.ok ? e : null; } if (!raw.has(k)) return null;
+  const i = new Image(FW, FH), n = { t: ++tick, k, i, ok: false, url: URL.createObjectURL(raw.get(k)) }; i.alt = ''; i.draggable = false; i.src = n.url; pics.set(k, n); const done = () => { n.ok = true; dirty = true; }; i.decode().then(done, () => { if (i.complete && i.naturalWidth) done(); else { URL.revokeObjectURL(n.url); pics.delete(k); } });
+  if (pics.size > 40) { const o = [...pics.values()].filter(x => x.ok && !x.i.isConnected).sort((a, c) => a.t - c.t)[0]; if (o) { URL.revokeObjectURL(o.url); pics.delete(o.k); } } return null;
 }
 function near(k, i, n, wrap) { // нужный кадр, а пока он распаковывается, ближайший готовый
-  const f = j => wrap ? (j % n + n) % n : j; let asked = false; for (let d = 0; d < 14; d++) for (const s of d ? [d, -d] : [0]) { const q = k + f(i + s); if (!raw.has(q)) continue; if (!asked) { asked = true; const b = frame(q); if (b) return b; } else if (bmp.get(q)?.b) return bmp.get(q).b; } return null;
+  const f = j => wrap ? (j % n + n) % n : j; let asked = false; for (let d = 0; d < 14; d++) for (const s of d ? [d, -d] : [0]) { const q = k + f(i + s); if (!raw.has(q)) continue; if (!asked) { asked = true; const b = frame(q); if (b) return b; } else if (pics.get(q)?.ok) return pics.get(q); } return null;
 }
+let shown = [];
+function lay(list, c) { // раскладываем картинки слоями; старые убираем, только когда новая уже на месте
+  list = list.filter(l => l[0]); if (!list.length) return; const base = list[0][0]; const keep = new Set(list.map(l => l[0]));
+  list.forEach(([e, a], z) => { const s = e.i.style; s.opacity = a; s.zIndex = z + 2; s.transform = `translate(${c.ox}px,${c.oy}px) scale(${c.s})`; if (!e.i.isConnected) el.append(e.i); });
+  for (const e of shown) if (!keep.has(e)) { if (e.gone || e.t0 !== base) { e.i.style.zIndex = 1; if (e.gone) { e.i.remove(); e.gone = false; } else { e.gone = true; keep.add(e); dirty = true; } } }
+  for (const [e] of list) e.gone = false; shown = [...keep];
+}
+const clear = () => { for (const e of shown) { e.i.remove(); e.gone = false; } shown = []; };
 
 // ---------- подготовка
+function board() { // холст для панорам; если браузер его потеряет, ставим новый
+  cv?.remove(); cv = document.createElement('canvas'); cv.hidden = true; el.append(cv); ctx = cv.getContext('2d', { alpha: false, willReadFrequently: true }); const me = cv; me.addEventListener('contextlost', e => { e.preventDefault(); if (cv === me) { old = null; board(); dirty = true; } });
+}
 export function init(canvas, layer) {
-  el = canvas.cloneNode(); canvas.replaceWith(el); ctx = el.getContext('2d', { alpha: false }); pins = layer; document.body.classList.add('lite');
+  el = document.createElement('div'); el.id = 'gl'; canvas.replaceWith(el); board(); pins = layer; document.body.classList.add('lite');
   const pts = new Map(); let moved = 0, pinch = 0;
   const down = e => { if (!S.id) return; pts.set(e.pointerId, [e.clientX, e.clientY]); e.currentTarget.setPointerCapture?.(e.pointerId); moved = 0; if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = Math.hypot(a[0] - b[0], a[1] - b[1]); } };
   const move = e => {
     if (!S.id || !pts.has(e.pointerId)) return; const p = pts.get(e.pointerId), dx = e.clientX - p[0], dy = e.clientY - p[1]; moved += Math.abs(dx) + Math.abs(dy); pts.set(e.pointerId, [e.clientX, e.clientY]); if (tw) return;
     if (pts.size === 2) { const [a, b] = [...pts.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (S.mode === 'orbit') { zoomAt(d / pinch, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2); O.x += dx / 2; O.y += dy / 2; } else zoom((pinch - d) * 0.12); pinch = d; return; }
-    if (S.mode === 'orbit') { if (e.buttons === 2) O.x += dx; else O.va = -dx * 0.022 * (1 / O.z), O.a += O.va; O.y += dy; } else { const k = 0.0042 * E.fov / 60; E.yaw += dx * k; E.pitch = clamp(E.pitch + dy * k, -1.2, 1.2); }
+    if (S.mode === 'orbit') { if (e.buttons === 2) O.x += dx; else O.va = -dx * 0.022 * (1 / O.z), O.a += O.va; O.y += dy; } else { const k = 0.0042 * E.fov / 60; E.yaw += dx * k; E.pitch = clamp(E.pitch + dy * k, -1.2, 1.2); lastTurn = performance.now(); }
     dirty = true;
   };
   const up = e => { if (!S.id) return; const n = pts.size; pts.delete(e.pointerId); if (e.type === 'pointerup' && moved < 8 && n === 1 && !tw) tap(e.clientX, e.clientY); };
@@ -62,7 +74,7 @@ const E = { yaw: 0, pitch: 0, fov: 70, p: V(0, 0, 0), q: null }; let cube = null
 const getImg = async u => { const i = new Image(); i.src = u; await i.decode(); return createImageBitmap(i); };
 async function show(name, dayToo) {
   const url = m => `./lite/${S.id}/${name}_${m}.webp`, key = S.id + name; cubeKey = key; let e; document.body.classList.add('busy'); try { e = await getImg(url('e')); } catch { return false; } finally { document.body.classList.remove('busy'); } if (cubeKey !== key) { e.close(); return false; }
-  if (el.width) { old = document.createElement('canvas'); old.width = el.width; old.height = el.height; old.getContext('2d').drawImage(el, 0, 0); fade = still ? 1 : 0; } drop(); cube = { e, d: null }; const c = cube; dirty = true;
+  if (!cv.hidden && cv.width) { old = document.createElement('canvas'); old.width = cv.width; old.height = cv.height; old.getContext('2d', { willReadFrequently: true }).drawImage(cv, 0, 0); fade = still ? 1 : 0; } drop(); cube = { e, d: null }; const c = cube; dirty = true;
   if (dayToo) getImg(url('d')).then(d => { if (cube === c) { c.d = d; dirty = true; } else d.close(); }, () => {}); return true;
 }
 function drop() { cube?.e.close(); cube?.d?.close(); cube = null; }
@@ -121,7 +133,7 @@ function tap(x, y) {
   if (b) { if (S.mode === 'seat' && b === S.table) return; select(b); return; } if (S.mode === 'orbit') { if (S.table) { S.table = null; on.table?.(null); } return; } if (S.mode !== 'walk') return;
   plane.constant = -S.h.y; if (ray.ray.intersectPlane(plane, hp)) { const i = nearest(hp.x, hp.z, E.q); if (i >= 0) go(i); }
 }
-let pt = 0, mixed = false; export const setP = p => { if (Math.abs(p - P) > 1e-5) { dirty = true; if (Math.abs(p - P) > 1e-4) pt = performance.now(); } P = p; };
+let pt = 0, mixed = false, rough = false, lastTurn = 0; export const setP = p => { if (Math.abs(p - P) > 1e-5) { dirty = true; if (Math.abs(p - P) > 1e-4) pt = performance.now(); } P = p; };
 export function update(dt) {
   if (tw) { tw.t = Math.min(1, tw.t + dt * 1000 / tw.ms); tw.step(ease(tw.t)); dirty = true; if (tw.t >= 1) { const d = tw.done; tw = null; d?.(); } }
   if (old) { fade = Math.min(1, fade + dt / 0.45); dirty = true; if (fade >= 1) old = null; }
@@ -130,15 +142,17 @@ export function update(dt) {
 }
 export function render() {
   const go_ = performance.now() - pt < 180; if (mixed && !go_ && !S.id) dirty = true; // стоим на месте: показываем один чистый кадр
-  if (!dirty) return; dirty = false; const W = innerWidth, H = innerHeight, r = Math.min(devicePixelRatio || 1, 1.5), size = () => { if (el.width !== Math.round(W * r) || el.height !== Math.round(H * r)) { el.width = Math.round(W * r); el.height = Math.round(H * r); } };
+  if (rough && performance.now() - lastTurn > 170) dirty = true; // остановились: перерисовываем чётко
+  if (!dirty) return; dirty = false; const W = innerWidth, H = innerHeight, turn = performance.now() - lastTurn < 160, r = Math.min(devicePixelRatio || 1, (turn ? 1000 : 1700) / W), size = () => { const w = Math.round(W * r), h = Math.round(H * r); if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; } }; rough = turn;
   if (S.id && S.mode !== 'orbit') {
-    eyeCam(); size(); const w = el.width, h = el.height, n = ease(clamp((S.tod - 0.15) / 0.55, 0, 1)); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.imageSmoothingQuality = 'medium';
-    if (cube) { drawCube(ctx, cube.e, w, h); if (cube.d && n < 1) { tmp ||= document.createElement('canvas'); if (tmp.width !== w || tmp.height !== h) { tmp.width = w; tmp.height = h; } const c = tmp.getContext('2d', { alpha: false }); c.imageSmoothingQuality = 'medium'; drawCube(c, cube.d, w, h); ctx.globalAlpha = 1 - n; ctx.drawImage(tmp, 0, 0); ctx.globalAlpha = 1; } }
+    eyeCam(); size(); const w = cv.width, h = cv.height, n = ease(clamp((S.tod - 0.15) / 0.55, 0, 1)); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.imageSmoothingQuality = 'medium';
+    if (cube) { drawCube(ctx, cube.e, w, h); if (cube.d && n < 1) { tmp ||= document.createElement('canvas'); if (tmp.width !== w || tmp.height !== h) { tmp.width = w; tmp.height = h; } const c = tmp.getContext('2d', { alpha: false, willReadFrequently: true }); c.imageSmoothingQuality = 'medium'; drawCube(c, cube.d, w, h); ctx.globalAlpha = 1 - n; ctx.drawImage(tmp, 0, 0); ctx.globalAlpha = 1; } }
+    if (cube && cv.hidden) { cv.hidden = false; clear(); }
     if (old && cube) { ctx.globalAlpha = 1 - ease(fade); ctx.drawImage(old, 0, 0, w, h); ctx.globalAlpha = 1; }
   } else {
-    size(); ctx.imageSmoothingQuality = 'high'; const put = (b, a, c) => { if (!b) return; ctx.globalAlpha = a; ctx.drawImage(b, c.ox * r, c.oy * r, FW * c.s * r, FH * c.s * r); ctx.globalAlpha = 1; };
-    if (S.id) { const c = cover(), i = idx(), n = ease(clamp((S.tod - 0.15) / 0.55, 0, 1)); orbCam(); const e = near(S.id + 'e', i, NO, true); put(e, 1, c); if (n < 1) put(near(S.id + 'd', i, NO, true), 1 - n, c); }
-    else { const s = Math.max(W / FW, H / FH), c = { s, ox: (W - FW * s) / 2, oy: (H - FH * s) / 2 }; if (W < H) c.ox -= FW * s * (P < 0.12 ? 0.10 : P > 0.93 ? 0.14 * (P - 0.93) / 0.07 : 0); const f = P * (NF - 1), i = go_ ? Math.floor(f) : Math.round(f), a = go_ ? f - i : 0; mixed = a > 0.02; put(near('f', i, NF), 1, c); if (a > 0.02 && raw.has('f' + (i + 1))) put(frame('f' + (i + 1)), a, c); for (let k = 2; k < 7; k++) if (raw.has('f' + (i + k))) frame('f' + (i + k)); }
+cv.hidden = true;
+    if (S.id) { const c = cover(), i = idx(), n = ease(clamp((S.tod - 0.15) / 0.55, 0, 1)); orbCam(); lay([[near(S.id + 'e', i, NO, true), 1], n < 1 ? [near(S.id + 'd', i, NO, true), 1 - n] : [null]], c); }
+    else { const s = Math.max(W / FW, H / FH), c = { s, ox: (W - FW * s) / 2, oy: (H - FH * s) / 2 }; if (W < H) c.ox -= FW * s * (P < 0.12 ? 0.10 : P > 0.93 ? 0.14 * (P - 0.93) / 0.07 : 0); const f = P * (NF - 1), i = go_ ? Math.floor(f) : Math.round(f), a = go_ ? f - i : 0; mixed = a > 0.02; lay([[near('f', i, NF), 1], a > 0.02 ? [frame('f' + (i + 1)), a] : [null]], c); for (let k = 2; k < 7; k++) if (raw.has('f' + (i + k))) frame('f' + (i + k)); }
   }
   if (!S.id) return; const o = S.mode === 'orbit', c = o ? cover() : null;
   for (const q of S.pins) {

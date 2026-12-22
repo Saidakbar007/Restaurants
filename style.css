@@ -110,3 +110,6 @@ nav a:first-child{display:none}#hero{bottom:96px}#hero p{font-size:17px}#floor{t
 .lite [data-a=ps]{display:none}.lite #card .pair:has([data-a=ps]){grid-template-columns:1fr}
 #nogl{position:relative;z-index:3;margin:0;background:#1c262d;color:#e9e2d5;font-size:15px;line-height:1.5;padding:14px max(4vw,16px)}#nogl b{font-weight:600}
 .lite .acts.seat [data-a=stand]{grid-column:1/-1}
+div#gl{background:var(--bg);overflow:hidden}div#gl img{position:absolute;left:0;top:0;width:1120px;height:630px;max-width:none;transform-origin:0 0;user-select:none;pointer-events:none}div#gl canvas{position:absolute;inset:0;width:100%;height:100%;z-index:3}
+canvas#gl{background:var(--bg)}#nogl a{color:#ffb867}
+.inhall #page{opacity:0;pointer-events:none}.inhall #page *{visibility:hidden!important}

@@ -1,8 +1,8 @@
-import { initRenderer, resize, render, loadBase, loadHall, progress, U, touch, camera, hallOf } from './engine.js';
-import { buildWorld } from './world.js';
-import { applyIntro, MARKS, level } from './intro.js';
-import * as H3 from './hall.js';
-import { R, ORDER, MENU, CREDITS } from './data.js';
+import { initRenderer, resize, render, loadBase, loadHall, progress, U, touch, camera, hallOf } from './engine.js?v=12221900';
+import { buildWorld } from './world.js?v=12221900';
+import { applyIntro, MARKS, level } from './intro.js?v=12221900';
+import * as H3 from './hall.js?v=12221900';
+import { R, ORDER, MENU, CREDITS } from './data.js?v=12221900';
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)], S = H3.S;
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`), sum = n => n.toLocaleString('ru-RU').replace(/,/g, '\u00a0') + '\u00a0сум', clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const store = { get(k, d) { try { return JSON.parse(localStorage.getItem('tv3d-' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('tv3d-' + k, JSON.stringify(v)); } catch { /* хранилище недоступно */ } } };
@@ -125,7 +125,9 @@ function introUi(p, k0) {
   if (!routing) $('#dip').style.opacity = 1 - sm(0.004, 0.022, Math.abs(p - 0.475));
 }
 let last = 0;
-const draw = dt => (lite ? lite.render() : render(dt));
+let lag = 0, gl3; const draw = dt => { // слишком медленное 3D тоже уводит в запасной режим
+  if (lite) { lite.render(); return; } if (gone) return; if (gl3 ||= $('#gl').getContext('webgl2'), gl3?.isContextLost()) return toLite('контекст потерян'); render(dt); if (/[?&](gl|t)\b/.test(location.search)) return; lag = dt > 0.095 ? lag + 1 : Math.max(0, lag - 2); if (lag > 45) toLite('меньше 10 кадров в секунду');
+};
 function frame(t) {
   requestAnimationFrame(frame); const dt = Math.min(0.1, (t - last) / 1000 || 0.016); last = t; if (!ready || document.hidden) return; U.uT.value += dt;
   if (S.id) { H.update(dt); draw(dt); return; } if (routing) return;
@@ -136,23 +138,31 @@ function frame(t) {
 }
 addEventListener('resize', () => ready && !lite && resize());
 async function bootLite() {
-  const L = await import('./lite.js'); L.init($('#gl'), $('#pins')); L.setHooks(hooks); $('#bar').style.width = '40%';
+  const L = await import('./lite.js?v=12221900'); L.init($('#gl'), $('#pins')); L.setHooks(hooks); $('#bar').style.width = '40%';
   TIPS.orbit = touch ? 'Крутите пальцем, двумя приближайте. Нажмите на стол' : 'Крутите мышью, колесо приближает. Нажмите на стол'; TIPS.walk = 'Смотрите вокруг и нажимайте на круги на полу, чтобы идти';
-  await L.loadFly(() => { $('#bar').style.width = '100%'; }); lite = H = L; const n = document.createElement('p'); n.id = 'nogl'; n.innerHTML = '<b>Браузер не включил 3D, поэтому вы видите готовые кадры.</b> Чтобы залы двигались плавнее, откройте в Chrome настройки, раздел «Система», включите графическое ускорение и перезапустите браузер.'; $('#body').prepend(n);
-  ready = true; $('#load').classList.add('off'); requestAnimationFrame(frame); const id = location.hash.slice(1); if (R[id]) route(); else if (id && id !== 'start') $('#' + CSS.escape(id))?.scrollIntoView();
+  await L.loadFly(() => { $('#bar').style.width = '100%'; }); lite = H = L; const n = document.createElement('p'); n.id = 'nogl'; n.innerHTML = '<b>Видеокарта не справилась с 3D, поэтому вы видите готовые кадры.</b> Залы, столы и меню работают как обычно. <a href="?3d">Попробовать 3D ещё раз</a>'; $('#body').prepend(n);
+  ready = true; $('#load').classList.add('off'); requestAnimationFrame(frame); const id = location.hash.slice(1); if (R[id]) route(); else if (id && id !== 'start') $('#' + CSS.escape(id))?.scrollIntoView(); const at = store.get('at', 0); if (at) { store.set('at', 0); if (!R[id]) scrollTo({ top: at, behavior: 'instant' }); }
+}
+// видеокарта не справилась посреди работы: перезапускаем сайт в запасном режиме на том же месте
+let gone = false;
+function toLite(why) {
+  if (gone || lite) return; gone = true; console.warn('Запасной режим:', why); store.set('nogl', Date.now()); store.set('at', scrollY); $('#gl').style.visibility = 'hidden'; $('#load').classList.remove('off'); $('#loadt').textContent = 'Включаем режим без видеокарты';
+  const u = new URL(location.href); u.search = '?lite'; location.replace(u);
 }
 async function boot() {
   try {
-    const force = location.search; let gl = !/[?&]lite/.test(force);
+    const force = location.search; if (/[?&]3d/.test(force)) store.set('nogl', 0);
+    let gl = !/[?&]lite/.test(force) && (/[?&](gl|t)\b/.test(force) || Date.now() - store.get('nogl', 0) > 3 * 864e5);
+    $('#gl').addEventListener('webglcontextlost', e => { e.preventDefault(); toLite('потерян контекст WebGL'); });
     if (gl) try { const name = initRenderer($('#gl')); if (/swiftshader|llvmpipe|basic render/i.test(name) && !/[?&](gl|t)\b/.test(force)) gl = false; } catch (e) { console.warn(e.message); gl = false; }
     if (!gl) { try { await bootLite(); } catch (e) { console.error(e); $('#loadt').innerHTML = 'Браузер не включил 3D. Откройте <a href="https://saidakbar007.github.io/Restaurants/" target="_blank" rel="noopener" style="color:#ffb867">версию для любого компьютера</a>.'; } return; }
     progress.cb = v => { $('#bar').style.width = Math.round(v * 100) + '%'; };
     await document.fonts.load('40px Forum', 'TABLEVIEW').catch(() => {}); buildWorld(); H.init($('#gl'), $('#pins')); await loadBase();
-    const id = location.hash.slice(1); await loadHall(R[id] ? id : 'maroon', (await import('./world.js')).FLOORS[R[id] ? id : 'maroon']);
-    const { FLOORS, tower } = await import('./world.js'), { captureEnv } = await import('./engine.js'); const cap = k => captureEnv(hallOf(k), h => { tower.visible = !h; }); cap(R[id] ? id : 'maroon');
+    const id = location.hash.slice(1); await loadHall(R[id] ? id : 'maroon', (await import('./world.js?v=12221900')).FLOORS[R[id] ? id : 'maroon']);
+    const { FLOORS, tower } = await import('./world.js?v=12221900'), { captureEnv } = await import('./engine.js?v=12221900'); const cap = k => captureEnv(hallOf(k), h => { tower.visible = !h; }); cap(R[id] ? id : 'maroon');
     ready = true; $('#load').classList.add('off'); requestAnimationFrame(frame); if (R[id]) route(); else if (id && id !== 'start') $('#' + CSS.escape(id))?.scrollIntoView();
     for (const k of ORDER) if (!hallOf(k)?.loaded) { await loadHall(k, FLOORS[k]); while (S.id || routing) await new Promise(r => setTimeout(r, 400)); cap(k); await new Promise(r => setTimeout(r, 60)); }
-  } catch (e) { console.error(e); $('#loadt').textContent = 'Не удалось загрузить сайт. Обновите страницу.'; }
+  } catch (e) { if (gone) return; console.error(e); $('#loadt').textContent = 'Не удалось загрузить сайт. Обновите страницу.'; }
 }
 boot();
 window.TV = { get H() { return H; }, S, camera, halls: () => ORDER.every(k => hallOf(k)?.env), set(p) { P = p; t0 = 1; }, frame: dt => { U.uT.value += dt; if (S.id) H.update(dt); else { applyIntro(P, 0, 0); introUi(P, 1); } render(dt); } };

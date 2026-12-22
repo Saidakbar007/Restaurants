@@ -14,7 +14,7 @@ export const camera = new T.PerspectiveCamera(50, 1, 0.08, 2600);
 export let renderer, composer, bloom, grade;
 
 export function initRenderer(canvas) {
-  let err; for (const o of [{ antialias: low, powerPreference: 'high-performance' }, { antialias: false }, { antialias: false, powerPreference: 'low-power', precision: 'mediump' }]) try { renderer = new T.WebGLRenderer({ canvas, ...o }); break; } catch (e) { err = e; }
+  let err; for (const o of [{ antialias: low, powerPreference: 'high-performance' }, { antialias: false }, { antialias: false, powerPreference: 'low-power' }]) try { renderer = new T.WebGLRenderer({ canvas, ...o }); break; } catch (e) { err = e; }
   if (!renderer) throw err;
   const gl = renderer.getContext(), info = gl.getExtension('WEBGL_debug_renderer_info');
   renderer.toneMapping = T.AgXToneMapping;
