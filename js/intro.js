@@ -1,6 +1,6 @@
 // Входной полёт: улица, двери, зал Maroon, подъём вдоль фасада мимо остальных залов, ночной город.
-import { T, camera, scene, setTime, hallOf } from './engine.js?v=12222107';
-import { setDoors, FLOORS } from './world.js?v=12222107';
+import { T, camera, scene, setTime, hallOf } from './engine.js?v=12222113';
+import { setDoors, FLOORS } from './world.js?v=12222113';
 const F = FLOORS;
 // p, позиция, цель, время суток, двери
 const K = [

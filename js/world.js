@@ -1,5 +1,5 @@
 // Внешний мир: башня с ресторанами, город, небо, фонари и машины. Всё рисуется своими шейдерами, без источников света three.js.
-import { T, scene, U, low } from './engine.js?v=12222107';
+import { T, scene, U, low } from './engine.js?v=12222113';
 
 export const W = { tod: U.uTod, uT: U.uT };
 export const FLOORS = { maroon: 0.15, sette: 10.4, ember: 44.4, city: 78 };
@@ -198,7 +198,7 @@ function street(R, cd, nC) {
   shM.vertexShader = V.replace('void main(){', 'varying vec2 vq;void main(){vq=position.xz+.5;'); shM.polygonOffset = true; shM.polygonOffsetFactor = -2; shM.polygonOffsetUnits = -2;
   street.sh = (trees, blocks) => { const l = SH.map(q => [q[0], q[1], q[2], q[3], q[4], q[5], q[6], 1]); for (const t of trees) l.push([t[0] + t[4] * 0.45, 0.03, t[2] - t[4] * 0.65, t[3] * 1.35, 1, t[3] * 1.35, 0.8, 0]); for (const b of blocks) if (b[7] < 1.5) l.push([b[0] + b[4] * 0.13, 0.02, b[2] - b[4] * 0.2, b[3] + b[4] * 0.42 + 4, 1, b[5] + b[4] * 0.55 + 4, 0.8, 1]); const g = inst(l.map(q => { q[1] = 0.03; return q; }), shM, true), pl = new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2); pl.setAttribute('inst', g.geometry.attributes.inst); g.geometry = pl; g.renderOrder = -5; world.add(g); };
   // фонари вдоль дорог
-  const po = [], hd = []; for (let i = -9; i <= 9; i++) for (const s of [1, -1]) { const x = i * 22 + 11; if (Math.abs(((x / 64 + 0.5) % 1 + 1) % 1 - 0.5) * 64 < 11) continue; const z = 38 + s * 8.4; po.push([x, 3.7, z, 0.13, 7.4, 0.13], [x, 7.35, z - s * 0.9, 0.09, 0.09, 1.9], [x, 0.3, z, 0.3, 0.6, 0.3]); hd.push([x, 7.27, z - s * 1.6, 0.26, 0.07, 0.7]); }
+  const po = [], hd = []; for (let i = -9; i <= 9; i++) for (const s of [1, -1]) { const x = i * 22 + 11; if (Math.abs(((x / 64 + 0.5) % 1 + 1) % 1 - 0.5) * 64 < 11 || (s < 0 && Math.abs(x) < 34)) continue; const z = 38 + s * 8.4; po.push([x, 3.7, z, 0.13, 7.4, 0.13], [x, 7.35, z - s * 0.9, 0.09, 0.09, 1.9], [x, 0.3, z, 0.3, 0.6, 0.3]); hd.push([x, 7.27, z - s * 1.6, 0.26, 0.07, 0.7]); }
   for (let i = 1; i <= 6; i++) for (const s of [1, -1]) { const z = 45 + i * 16, x = s * 8.4; if (Math.abs(z - 94) < 12) continue; po.push([x, 3.7, z, 0.13, 7.4, 0.13], [x - s * 0.9, 7.35, z, 1.9, 0.09, 0.09]); hd.push([x - s * 1.6, 7.27, z, 0.7, 0.07, 0.26]); }
   world.add(inst(po, plain('#2c2f33')), inst(hd, em('#ffd9a0', 6)));
   // вход: кадки с самшитом, низкие клумбы, золотые стойки с канатом

@@ -1,8 +1,8 @@
 // Запасной режим для браузеров без WebGL. Полёт и обзор залов: обычные картинки <img>, видеокарта им не нужна.
 // Прогулка и вид с места: круговые панорамы на canvas, который Chrome держит в памяти процессора (willReadFrequently).
-import { T, camera } from './engine.js?v=12222107';
-import { FLOORS } from './world.js?v=12222107';
-import { S } from './hall.js?v=12222107';
+import { T, camera } from './engine.js?v=12222113';
+import { FLOORS } from './world.js?v=12222113';
+import { S } from './hall.js?v=12222113';
 const FW = 1280, FH = 720, NF = 300, NO = 60, NR = 3, clamp = (v, a, b) => Math.min(b, Math.max(a, v)), V = (x, y, z) => new T.Vector3(x, y, z), ease = t => t * t * (3 - 2 * t);
 let el, cv, ctx, pins, on = {}, P = 0, tw = null, dirty = true, wait = 0;
 const data = {}, keys = {}, still = matchMedia('(prefers-reduced-motion:reduce)').matches;
