@@ -16,13 +16,13 @@ MAT={
 'plaster_pink':('ribs.jpg','#dcae90',.9,0,.9,'ribs_n.jpg',.35,{}),
 'plaster_dark':('plaster.jpg','#1d1816',.85,0,3,None,0,{}),
 'ceil_w':('plaster.jpg','#f3ece1',.95,0,5,None,0,{}),
-'ceil_dark':('plaster.jpg','#241c18',.8,0,4,None,0,{}),
+'ceil_dark':('plaster.jpg','#3a2c25',.8,0,4,None,0,{}),
 'gold_wall':('plaster.jpg','#b9793f',.5,.35,2.5,None,0,{}),
 'ribs_red':('ribs.jpg','#a30f1c',.42,0,.62,'ribs_n.jpg',.9,{}),
 'ribs_rose':('ribs.jpg','#5b1c12',.3,0,.5,'ribs_n.jpg',.9,{}),
 'ribs_beige':('ribs.jpg','#d6b48a',.6,0,.9,'ribs_n.jpg',.8,{}),
 'ribs_grey':('ribs.jpg','#8f867b',.6,0,1.5,'ribs_n.jpg',.9,{}),
-'ribs_brown':('ribs.jpg','#3b2a20',.6,0,1.6,'ribs_n.jpg',1,{}),
+'ribs_brown':('ribs.jpg','#6e4f39',.6,0,1.6,'ribs_n.jpg',1,{}),
 'wood_walnut':('wood_walnut.jpg','#ffffff',.42,0,1.1,None,0,{}),
 'wood_oak':('wood_oak.jpg','#ffffff',.5,0,1.2,None,0,{}),
 'wood_dark':('wood_dark.jpg','#ffffff',.4,0,1.2,None,0,{}),
@@ -41,6 +41,11 @@ MAT={
 'art_gold':('art_gold.jpg','#ffffff',.7,0,0,None,0,{}),
 'art_sea':('art_sea.jpg','#ffffff',.7,0,0,None,0,{}),
 'art_maroon':('art_maroon.jpg','#ffffff',.8,0,0,None,0,{}),
+'suz_red':('suz_red.jpg','#ffffff',.95,0,0,None,0,{}),
+'suz_ink':('suz_ink.jpg','#ffffff',.95,0,0,None,0,{}),
+'canvas_a':('canvas_a.jpg','#ffffff',.75,0,0,None,0,{}),
+'canvas_b':('canvas_b.jpg','#ffffff',.75,0,0,None,0,{}),
+'crust':(None,'#b9793a',.7,0,1,None,0,{}),
 'fruit':('fruit.jpg','#ffffff',.8,0,0,None,0,{}),
 'girih_wood':('girih.png','#8a5529',.55,0,1.1,None,0,{'cut':1}),
 'girih_white':('girih.png','#efe7d8',.6,0,.8,None,0,{'cut':1}),
@@ -169,7 +174,7 @@ class B:
         s.lathe(x,y,z,[(r*sin(pi*i/(n//2+1)),-r*sz*cos(pi*i/(n//2+1))) for i in range(n//2+2)],mt,n)
     def add(s,o,x=0,y=0,z=0,rot=0,sc=1):
         i=len(s.v);c,t=cos(rot),sin(rot);s.v+=[(x+sc*(a*c-b*t),y+sc*(a*t+b*c),z+sc*h) for a,b,h in o.v];s.f+=[tuple(k+i for k in f) for f in o.f];s.m+=o.m;s.uv+=o.uv
-    def obj(s,name,col,groups=False,smooth=35):
+    def obj(s,name,col,groups=False,smooth=35,out=False):
         me=bpy.data.meshes.new(name);me.from_pydata(s.v,[],s.f)
         names=[];idx=[]
         for m in s.m:
@@ -190,5 +195,8 @@ class B:
                         h=c.y if ax==0 else c.x
                         if mt.startswith('wood') or mt.startswith('fl_'): u[l].uv=(c.z/sc,h/sc)
                         else:u[l].uv=(h/sc,c.z/sc)
+        if out:  # наружу у каждой замкнутой детали
+            import bmesh
+            bm=bmesh.new();bm.from_mesh(me);bmesh.ops.remove_doubles(bm,verts=bm.verts[:],dist=2e-5);bmesh.ops.recalc_face_normals(bm,faces=bm.faces[:]);bm.to_mesh(me);bm.free()
         me.validate();me.polygons.foreach_set('use_smooth',[True]*len(me.polygons));me.set_sharp_from_angle(angle=math.radians(smooth))
         o=bpy.data.objects.new(name,me);col.objects.link(o);return o

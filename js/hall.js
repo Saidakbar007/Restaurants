@@ -1,6 +1,6 @@
 // Режим зала: обзор сверху, прогулка от первого лица, вид из-за стола, выбор столов.
-import { T, camera, scene, renderer, U, setTime, captureEnv, loadHall, hallOf, touch } from './engine.js?v=12222047';
-import { world, tower, FLOORS } from './world.js?v=12222047';
+import { T, camera, scene, renderer, U, setTime, captureEnv, loadHall, hallOf, touch } from './engine.js?v=12222104';
+import { world, tower, FLOORS } from './world.js?v=12222104';
 import { OrbitControls } from '../vendor/OrbitControls.js';
 const V = (x, y, z) => new T.Vector3(x, y, z), ease = t => t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2, clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 export const S = { id: null, h: null, mode: null, table: null, seat: 0, tod: 0.05, busy: false };

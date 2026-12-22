@@ -36,6 +36,11 @@ class Hall:
             if len(D)==2 and D[0]>2.5:
                 for i in range(int(D[0]/1.3)): p=W(-D[0]/2+D[0]*(i+.5)/int(D[0]/1.3),0);s.put(cen if i%2==0 else 'flowers' if D[0]>4 else cen,*p,z,rot)
             else: s.put(cen,x,y,z,rot+.4)
+        if m[0]=='t' and st:
+            k=len(s.tables);sv=('srv_bread','srv_wine','srv_salad',None)[k%4]
+            if len(D)==2 and 1.2<D[0]<2.5 and sv: s.put(sv,*W(.44 if k%2 else -.44,0),z,rot+.3*(k%3))
+            elif len(D)==2 and D[0]>2.5:
+                for i,q in enumerate(('srv_bread','srv_salad','srv_wine','srv_bread')[:int(D[0]/1.3)]): s.put(q,*W(-D[0]/2+D[0]*(i+1)/int(D[0]/1.3)-.12,.0),z,rot+.2*i)
         s.tables.append(dict(id=id,x=round(x,2),y=round(y,2),seats=n,zone=zone,note=note,size=D,rot=rot,seat=[[round(a,2),round(b,2),round(r,3)] for a,b,r,k in S],view=view))
         r=max(D)/2;ww,dd=(D[0]/2,D[-1]/2) if abs(cos(rot))>.7 else (D[-1]/2,D[0]/2);s.solid(x-ww-.12,y-dd-.12,x+ww+.12,y+dd+.12)
     def plant(s,m,x,y,k=1,z=0): s.put(m,x,y,z,random.random()*6,k);z==0 and s.solid(x-.3,y-.3,x+.3,y+.3)
@@ -71,7 +76,7 @@ class Hall:
     def curtain(s,x,y,w,z1,mt,g='s',ax='x',z0=.02):
         n=int(w*16);A=[]
         for i in range(n+1): a=-w/2+w*i/n;o=.07*sin(i*1.55)+.02*sin(i*.7);A.append((x+a,y+o) if ax=='x' else (x+o,y+a))
-        s.b.loft([[(p[0],p[1],z0) for p in A],[(p[0]*1,p[1],(z0+z1)/2) for p in A],[(p[0],p[1],z1) for p in A]],mt+'@'+g,False);s.b.loft([[(p[0],p[1]-.012,z1) for p in A],[(p[0],p[1]-.012,z0) for p in A]],mt+'@'+g,False)
+        s.b.loft([[(p[0],p[1],z0) for p in A],[(p[0]*1,p[1],(z0+z1)/2) for p in A],[(p[0],p[1],z1) for p in A]],mt+'@'+g,False);s.b.loft([[(p[0],p[1]+.012,z1) for p in A],[(p[0],p[1]+.012,z0) for p in A]],mt+'@'+g,False)
     def daylight(s,H,w=24,y=-8.25,p=1.): s.day=dict(H=H,w=w,y=y,p=p)
 TAU=2*pi
 def ringpts(cx,cy,r,z,n=64,a0=0,a1=TAU): return [(cx+r*cos(a0+(a1-a0)*k/n),cy+r*sin(a0+(a1-a0)*k/n),z) for k in range(n)]
@@ -104,7 +109,7 @@ def city():
     # ceiling ribbons
     for k,(a,w,p) in enumerate(((1.1,.22,0),(.9,.2,1.7),(1.2,.18,3.4))):
         P=[(-11+22*i/60,-4.2+a*1.4*sin(i/60*7+p)+k*.3) for i in range(61)]
-        b.loft([[(x,y-w,H) for x,y in P],[(x,y-w,H-.13-.035*k) for x,y in P],[(x,y+w,H-.13-.035*k) for x,y in P],[(x,y+w,H) for x,y in P]],'ceil_w@c',False)
+        b.loft([[(x,y+w,H) for x,y in P],[(x,y+w,H-.13-.035*k) for x,y in P],[(x,y-w,H-.13-.035*k) for x,y in P],[(x,y-w,H) for x,y in P]],'ceil_w@c',False)
         b.tube([(x,y-w-.02,H-.015) for x,y in P],.014,'e_led@c',5)
         for i in range(4,60,8): h.put("spot",P[i][0],P[i][1],H-.1-.035*k);h.spots.append((P[i][0],P[i][1]))
     # banquettes
@@ -158,6 +163,10 @@ def city():
     for x,y in h.spots: h.L('spot',x,y,H-.3,55,'#ffd0a0',.08)
     for k in range(6): a=TAU*k/6;h.L('point',X+2.05*cos(a),Y+2.05*sin(a),2.7,26,'#ffd6a6',.12);h.L('point',X+2.55*cos(a),Y+2.55*sin(a),.12,5,'#ffb469',.05);h.L('point',X+2.9*cos(a),Y+2.9*sin(a),3.5,14,'#ffe2c0',.15)
     h.L('point',11,5.2,1.0,22,'#ff7a2a',.12);h.L('point',7.4,7.4,1.5,16);h.L('point',11.4,7.4,1.5,16);h.L('area',-4.7,5.3,3.42,60,'#ffc480',14,(pi,0,0),.1);h.L('point',-4.7,7.4,2.4,12)
+    h.art(4.9,7.98,2.35,2.6,1.5,'canvas_b','s','n');h.L('spot',4.9,6.9,H-.3,46,'#ffd2a0',.07);h.put('host',3.6,4.6,0,pi+.25);h.solid(3.1,4.2,4.1,5.0)
+    for x in(3.3,6.5): h.put('sconce',x,7.96,2.4);h.L('point',x,7.6,2.3,9,'#ffc78a',.08)
+    for x,y in((-11.4,3.6),(-11.4,-.6)): h.put('planter',x,y,0,pi/2,1);h.solid(x-.3,y-.65,x+.3,y+.65)
+    for x,y in((2.7,6.9),(-11.5,-5.6),(11.5,-5.2)): h.put('flantern',x,y,0,.3,1.1);h.L('point',x,y,.4,5,'#ffb060',.08)
     h.daylight(H,25,-10.6,1.25);h.side=True
     h.cam=dict(orbit=[2,-18,15],tgt=[-.5,-.6,.6],eye=[-10.9,-.4,1.62,6,1.2,1.7]);return h
 # ============================================================ EMBER
@@ -221,8 +230,13 @@ def ember():
     for x in(-10,-6,-1.5,3,8): h.L('spot',x,-6,H-.2,48,'#ffc488',.06)
     for x,y in((-10,4.6),(-9.6,2.2),(-5.6,2.4),(-1.2,2.3),(3,2.4)): h.L('spot',x,y,H-.3,46,'#ffb878',.06)
     # golden sculptures + plants
-    for x,y in((5.2,-.2),(-3.3,-.2)): b.loft([[(x+w*.16*sin(pi*t)**.7*(1 if 1 else 1)+.12*sin(t*2.4),y+d,.25+1.5*t) for w,d in((-1,0),(0,.05),(1,0),(0,-.05))] for t in[i/12 for i in range(13)]],'brass@b',True,True,True);b.cyl(x,y,0,.26,.14,'black@b',20);h.solid(x-.2,y-.2,x+.2,y+.2)
+    for x,y in((5.2,-.2),(-3.3,-.2)): h.solid(x-.2,y-.2,x+.2,y+.2)
     for x,y,m in((-11.3,-6.8,'drac_d'),(11.3,-6.8,'ficus_d'),(11.4,1.6,'palm_b'),(5.4,3.4,'drac_d'),(-11.3,.4,'ficus_d'),(-3.2,-7.1,'drac_d'),(5.8,-7.1,'drac_d')): h.plant(m,x,y)
+    for y,a in((-5.2,'canvas_a'),(-1.9,'art_sea')): h.art(11.95,y,2.35,1.7,1.25,a,'w','e');h.L('spot',10.7,y,H-.3,44,'#ffc890',.06)
+    for y in(-6.9,-3.55,-.3): h.put('sconce',11.95,y,2.45,-pi/2);h.L('point',11.6,y,2.35,10,'#ffc78a',.08)
+    h.put('host',6.0,1.4,0,-.5);h.solid(5.5,1.0,6.5,1.8)
+    for x,y in((-11.5,-7.2),(11.5,-7.2),(-11.5,7.4),(5.6,-.9)): h.put('flantern',x,y,0,.4,1.15);h.L('point',x,y,.42,6,'#ffb060',.08)
+    for x,y in((5.2,-.2),(-3.3,-.2)): h.put('sculpt',x,y,0,.4)
     h.daylight(H,24,-8.3,.9);h.cam=dict(orbit=[3,-19,14],tgt=[0,-.3,.6],eye=[-10.8,-2.6,1.62,2,.5,1.8]);return h
 # ============================================================ MAROON
 def maroon():
@@ -303,6 +317,11 @@ def maroon():
     for x,y,m,k in((-4.0,-1.0,'palm_a',1.1),(-.1,-.6,'palm_a',1.15),(-3.6,1.0,'palm_a',1),(4,1.0,'palm_a',1.1),(4,-1.1,'drac',1.15),(3.2,-.2,'palm_a',.95),(-5.1,.1,'ficus',1),(-1.8,-1.4,'palm_a',.95),(0,7.4,'palm_a',.95),(-4.7,7.1,'ficus',1.1),(4.7,7.1,'ficus',1.1),(11.2,5.4,'palm_a',1.1),(11.2,7.2,'ficus',1.2),(11.2,-5.2,'drac',1.2),(-8.4,-7.0,'ficus',1),(-4,-6.9,'palm_a',1.05),(4,-6.9,'palm_a',1.05),(11.3,-7.0,'palm_a',1),(3.2,-3.6,'ficus',.9),(-11.3,7.0,'palm_a',1),(8.6,-3.6,'drac',1),(-5.6,-5.0,'drac',.95),(3.7,3.6,'ficus',.95)): h.plant(m,x,y,k)
     for x in(-2.75,0,2.75): h.L('spot',x,6.8,4.6,46,'#ffcf98',.06)
     for y in(-1.5,1.5): h.L('spot',10.6,y,4.6,46,'#ffcf98',.06)
+    for y,a in((-5.4,'suz_red'),(5.4,'suz_ink')): h.b.quad((11.93,y+.85,1.35),(11.93,y-.85,1.35),(11.93,y-.85,3.75),(11.93,y+.85,3.75),a+'@e');h.b.tube([(11.9,y-1,3.8),(11.9,y+1,3.8)],.022,'brass@e',8);h.L('spot',10.6,y,4.6,44,'#ffcf98',.06)
+    for y in(-6.7,-4.1,4.1,6.7): h.put('sconce',11.93,y,2.5,-pi/2);h.L('point',11.5,y,2.35,10,'#ffc78a',.08)
+    for x in(-10.9,-5.1,5.1,10.9): h.put('sconce',x,7.9,2.7);h.L('point',x,7.5,2.6,9,'#ffc78a',.08)
+    for x,y in((-3.3,6.0),(3.3,6.0),(-4.8,-1.2),(4.8,-1.2),(-.4,-6.9),(2.6,-6.9),(11.3,3.9),(11.3,-4.0)): h.put('flantern',x,y,0,.35,1.2 if x>0 else 1.0);h.L('point',x,y,.42,7,'#ffb060',.08)
+    h.put('host',3.0,-5.0,0,.5);h.solid(2.5,-5.4,3.5,-4.6)
     h.daylight(3.7,24,-8.3,1.5);h.cam=dict(orbit=[2,-20,16],tgt=[0,-.4,.8],eye=[10.4,-5.0,1.62,-2,4,2.1]);return h
 # ============================================================ SETTE
 def sette():
@@ -394,5 +413,11 @@ def sette():
         b.tube([(-12+24*k/9,-12.8,1),(-12+24*k/9,-12.7,2.75)],.02,'black@b',5)
     for i in range(6): h.L('point',-10+i*4,-12.2,2.4,14,'#ffc37c',.15);h.L('point',-10+i*4,-8.9,2.6,12,'#ffcf9a',.15)
     for x,y,m in((-11.4,-7.2,'drac_d'),(11.3,-7.1,'ficus_d'),(-5.3,-3,'palm_b'),(5.2,-.4,'ficus_d'),(6.9,.8,'drac_d'),(11.4,.7,'palm_b'),(-4.4,4.4,'drac_d'),(4.6,4.2,'palm_b'),(-11.4,-1.8,'ficus_d'),(5.6,-5.0,'drac_d'),(-5.6,3.6,'palm_b')): h.plant(m,x,y)
+    for y,a in((-5.4,'canvas_b'),(-1.5,'suz_ink')): h.art(11.95,y,2.3,2.2 if a=='canvas_b' else 1.3,1.35 if a=='canvas_b' else 1.8,a,'w','e');h.L('spot',10.6,y,H-.3,46,'#ffd2a0',.06)
+    h.art(-11.95,-4.4,2.3,2.4,1.4,'canvas_a','e','w');h.L('spot',-10.6,-4.4,H-.3,46,'#ffd2a0',.06);h.art(-11.95,1.5,2.3,1.3,1.8,'suz_red','e','w')
+    for x,y,q in((-11.95,-6.4,pi/2),(-11.95,-2.4,pi/2),(-11.95,3.4,pi/2),(11.95,-3.4,-pi/2),(11.95,.2,-pi/2)): h.put('sconce',x,y,2.4,q);h.L('point',x+(.4 if q>0 else -.4),y,2.3,10,'#ffc78a',.08)
+    h.put('host',-6.4,-7.0,0,.0);h.solid(-6.9,-7.4,-5.9,-6.6)
+    for x in(-8,-1,6): h.put('flantern',x,-12.4,0,.3,1.2)
+    for x,y in((-11.4,-8.6),(11.4,-8.6),(-4.6,1.6)): h.put('flantern',x,y,0,.3,1.1);h.L('point',x,y,.42,6,'#ffb060',.08)
     h.daylight(H,24,-8.3,1.2);h.terr=True;h.cam=dict(orbit=[3,-21,15],tgt=[0,-1.2,.6],eye=[-4.4,-5.0,1.62,1,6,1.7]);return h
 HALLS=dict(city=city,ember=ember,maroon=maroon,sette=sette)

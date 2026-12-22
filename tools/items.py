@@ -49,7 +49,7 @@ def chair_cane(b):
             th=-1.75+3.5*i/n;u=abs(th)/1.75;P.append((sin(th)*.275,-cos(th)*.265-.03,z0+(z1-z0)*(1-u**2)))
         return P
     t,m=rim(.64,.83),rim(.60,.60);b.tube(t,.015,'black',7);b.tube(m,.010,'black',6)
-    uv=[];b.loft([[p,q] for p,q in zip(m,t)],'cane',False)
+    uv=[];b.loft([[tuple(p[k]+(q[k]-p[k])*f for k in range(3)) for f in(.1,.5,.93)] for p,q in zip(m,t)],'cane',False)
     for i in(0,5,13,18): b.tube([(m[i][0]*.95,m[i][1]*.95,.44),m[i],t[i]],.011,'black',6)
 @item
 def chair_tub(b): shell(b,1.75,.265,.25,.06,.60,.90,.085,'fab_lea',.05,1.3);cushion(b,0,.02,.245,.26,.08,.40,'fab_lea')
@@ -73,10 +73,15 @@ def stool(b):
     shell(b,1.5,.21,.2,.72,.86,1.04,.055,'fab',.04,1.8);cushion(b,0,.01,.2,.2,.69,.09,'fab');legs(b,.15,.15,.71,'wood_dark',.014,.06,0,.02);b.tube([(.19*sin(2*pi*k/16),.19*cos(2*pi*k/16),.26) for k in range(17)],.009,'brass',6)
 @item
 def stool_cane(b):
-    cushion(b,0,.01,.2,.19,.74,.06,'fab_lea',20,4);legs(b,.17,.16,.75,'black',.013,.05,0,.018);P=[(sin(t)*.2,-cos(t)*.19,1.08-.04*abs(t)) for t in[(-1.2+2.4*i/10) for i in range(11)]];Q=[(p[0],p[1],.86) for p in P];b.tube(P,.014,'black',6);b.tube(Q,.01,'black',6);b.loft([[q,p] for p,q in zip(P,Q)],'cane',False)
+    cushion(b,0,.01,.2,.19,.74,.06,'fab_lea',20,4);legs(b,.17,.16,.75,'black',.013,.05,0,.018);P=[(sin(t)*.2,-cos(t)*.19,1.08-.04*abs(t)) for t in[(-1.2+2.4*i/10) for i in range(11)]];Q=[(p[0],p[1],.86) for p in P];b.tube(P,.014,'black',6);b.tube(Q,.01,'black',6);b.loft([[tuple(q[k]+(p[k]-q[k])*f for k in range(3)) for f in(.08,.5,.92)] for p,q in zip(P,Q)],'cane',False)
     for i in(0,10): b.tube([(P[i][0],P[i][1],.75),P[i]],.012,'black',6)
     for s in(-1,1): b.tube([(-.2,s*.19,.3),(.2,s*.19,.3)],.009,'black',5)
-def top(b,w,d,mt,z=.745,t=.04): b.box(-w/2,-d/2,z-t,w/2,d/2,z,mt,bev=.012)
+def top(b,w,d,mt,z=.745,t=.04):  # столешница; верх сеткой, чтобы на ней лежали просчитанные тени посуды
+    b.box(-w/2,-d/2,z-t,w/2,d/2,z,mt,bev=.012);b.f.pop();b.m.pop();b.uv.pop()
+    X,Y=w/2-.0084,d/2-.0084;n,m=max(4,round(w/.065)),max(4,round(d/.065));i=len(b.v)
+    b.v+=[(-X+2*X*k/n,-Y+2*Y*j/m,z) for j in range(m+1) for k in range(n+1)]
+    for j in range(m):
+        for k in range(n): q=i+j*(n+1)+k;b.f.append((q,q+1,q+n+2,q+n+1));b.m.append(mt);b.uv.append(None)
 def tbl(nm,f): b=B();f(b);I[nm]=b
 def ped(b,x=0,y=0,mt='black',r=.045,br=.24,z=.71): b.lathe(x,y,0,[(0,.0),(br,0),(br,.015),(br*.9,.028),(r*1.3,.05),(r,.09),(r,z-.03),(r*2.6,z)],mt,20)
 def brassped(b,x=0,y=0):
@@ -99,14 +104,14 @@ def sbase(b,x=0): b.box(x-.06,-.06,0,x+.06,.06,.71,'wood_dark');b.box(x-.3,-.3,0
 tbl('t_set2',T_(.8,.8,'wood_dark',sbase));tbl('t_set4',T_(1.35,.85,'wood_dark',sbase));tbl('t_set14',T_(5.2,1.15,'marble_g',lambda b,x:b.box(x-.16,-.42,0,x+.16,.42,.705,'wood_dark')));tbl('t_wine8',T_(2.8,1.0,'wood_walnut',lambda b,x:b.box(x-.04,-.4,0,x+.04,.4,.705,'black')))
 def rnd(r,mt,fl):
     def f(b):
-        n=40;b.lathe(0,0,0,[(0,.70),(r*.98,.70),(r,.712),(r,.733),(r*.985,.745),(0,.745)],mt,n)
+        n=40;b.lathe(0,0,0,[(0,.70),(r*.98,.70),(r,.712),(r,.733),(r*.985,.745),(r*.86,.745),(r*.72,.745),(r*.58,.745),(r*.44,.745),(r*.3,.745),(r*.15,.745),(0,.745)],mt,n)
         if fl:
             b.loft([[((q*(1+.09*(k%2)))*cos(2*pi*k/32),(q*(1+.09*(k%2)))*sin(2*pi*k/32),z) for k in range(32)] for q,z in((.30,0),(.24,.25),(.21,.45),(.26,.7))],'wood_oak',True)
         else: ped(b,0,0,'brass_dk' if fl is None else 'black',.05,.3)
     return f
 tbl('t_round4',rnd(.55,'wood_oak',1));tbl('t_round6',rnd(.75,'wood_oak',1));tbl('t_em_round',rnd(.55,'marble_w',0));tbl('t_ci_round',rnd(.5,'wood_walnut',None))
 def low(r,mt,z):
-    def f(b): b.lathe(0,0,0,[(0,z-.035),(r*.98,z-.035),(r,z-.02),(r*.985,z),(0,z)],mt,32);b.lathe(0,0,0,[(0,0),(r*.6,0),(r*.6,.015),(.03,.03),(.03,z-.04)],'brass',20)
+    def f(b): b.lathe(0,0,0,[(0,z-.035),(r*.98,z-.035),(r,z-.02),(r*.985,z),(r*.7,z),(r*.4,z),(0,z)],mt,32);b.lathe(0,0,0,[(0,0),(r*.6,0),(r*.6,.015),(.03,.03),(.03,z-.04)],'brass',20)
     return f
 tbl('low_a',low(.38,'marble_w',.46));tbl('low_b',low(.3,'wood_walnut',.5));tbl('low_c',low(.42,'marble_b',.44))
 # ---- table settings (origin on table surface, diner at -y)
@@ -282,7 +287,43 @@ def pillow_i(b):
     for s in(-1,1):
         g=[[(.2*(2*i/n-1),s*.085*((1-(2*i/n-1)**4)*(1-(2*j/n-1)**4))**.6,.2+.2*(2*j/n-1)) for i in range(n+1)] for j in range(n+1)]
         b.loft(g if s>0 else g[::-1],'ikat',False)
+# ---- подача: вино в ведёрке, хлеб, салат; напольные фонари, стойка хостес, бра-люстра
+@item
+def srv_wine(b):
+    b.lathe(0,0,0,[(0,.003),(.062,.003),(.07,.02),(.082,.15),(.088,.158),(.08,.155),(.066,.03),(0,.02)],'steel',20)
+    for k in range(14): a=k*2.4;q=.055*sqrt(k/14);b.box(q*cos(a)-.014,q*sin(a)-.014,.115,q*cos(a)+.014,q*sin(a)+.014,.143,'g_clear')
+    P=lambda z:(.018+.12*z,.0,z+.02);R=[(0,0),(.036,0),(.036,.17),(.03,.2),(.0135,.23),(.0135,.29),(.015,.3)]
+    b.loft([[(P(h)[0]+max(q,.001)*cos(2*pi*k/12),max(q,.001)*sin(2*pi*k/12),P(h)[2]) for k in range(12)] for q,h in R],'b_green',True,False,True)
+    b.loft([[(P(h)[0]+.0155*cos(2*pi*k/10),.0155*sin(2*pi*k/10),P(h)[2]) for k in range(10)] for h in(.245,.302)],'brass',True,False,True)
+@item
+def srv_bread(b):
+    b.box(-.12,-.075,0,.12,.075,.014,'wood_oak',bev=.006)
+    for i in range(4):
+        x=-.075+i*.045;b.loft([[(x+o,.045*cos(2*pi*k/14),.014+.03+.032*sin(2*pi*k/14)) for k in range(14)] for o in(-.013,-.008,.008,.013)],'crust',True,True,True)
+        for sd in(-1,1): b.loft([[(x+sd*.0137,q*.038*cos(2*pi*k/12),.044+q*.026*sin(2*pi*k/12)) for k in range(12)] for q in(1,.02)],'label',True)
+    b.lathe(.09,.045,.014,[(0,0),(.022,0),(.026,.022),(.022,.022),(0,.015)],'china',12)
+@item
+def srv_salad(b):
+    b.lathe(0,0,0,[(0,.004),(.045,.004),(.05,.012),(.1,.05),(.108,.062),(.1,.058),(.05,.02),(0,.018)],'china',24);rr=random.Random(12)
+    for k in range(46): a=rr.random()*6.28;q=.075*sqrt(rr.random());leaf(b,(q*cos(a),q*sin(a),.035+.02*rr.random()),a+rr.random(),.5+.7*rr.random(),.05,.03,('leaf2','leaf','leaf2')[k%3],1.2,2)
+    for k in range(7): a=k*2.4;q=.065*sqrt(k/7);b.ball(q*cos(a),q*sin(a),.063,.013,'tomato' if k%3 else 'lemon',8,.9)
+@item
+def flantern(b):  # фонарь на полу
+    for z in(0,.5): b.box(-.13,-.13,z,.13,.13,z+.02,'brass_dk')
+    for sx in(-1,1):
+        for sy in(-1,1): b.box(sx*.12-.008,sy*.12-.008,.02,sx*.12+.008,sy*.12+.008,.5,'brass_dk')
+    for sx,sy in((0,1),(0,-1),(1,0),(-1,0)):
+        for k in range(-2,3): b.box(sx*.12+(k*.045 if sx==0 else 0)-.003,sy*.12+(k*.045 if sy==0 else 0)-.003,.02,sx*.12+(k*.045 if sx==0 else 0)+.003,sy*.12+(k*.045 if sy==0 else 0)+.003,.5,'brass_dk')
+    b.loft([[(q*x,q*y,z) for x,y in((1,1),(-1,1),(-1,-1),(1,-1))] for q,z in((.13,.52),(.05,.62),(.02,.66))],'brass_dk',True,False,True);b.tube([(.04*cos(a),0,.69+.04*sin(a)) for a in[2*pi*k/12 for k in range(13)]],.006,'brass_dk',5)
+    b.cyl(0,0,.02,.24,.045,'label',14);b.cyl(0,0,.24,.27,.03,'e_warm',10)
+@item
+def host(b):  # стойка хостес с планшетом и лампой
+    b.box(-.5,-.24,0,.5,.24,.06,'black');b.box(-.46,-.2,.06,.46,.2,1.04,'wood_walnut');[b.box(-.44+i*.11,-.215,.08,-.41+i*.11,-.2,1.02,'brass_dk') for i in range(9)];b.box(-.52,-.26,1.04,.52,.24,1.085,'marble_b',bev=.01)
+    b.box(.05,-.1,1.09,.33,.1,1.1,'black');b.box(-.08,-.12,1.087,-.0,.1,1.1,'f_red');b.lathe(-.34,.02,1.085,[(0,0),(.07,0),(.07,.012),(.008,.02),(.008,.24)],'brass',14);b.lathe(-.34,.02,1.3,[(.085,0),(.05,.11)],'e_lamp',16)
+@item
+def sculpt(b):  # золотая скульптура-лепесток на чёрной базе
+    b.loft([[(w*(.03+.15*sin(pi*t)**.8)+.12*sin(t*2.4),d*(.3+.7*sin(pi*t)),.14+1.65*t) for w,d in((-1,0),(-.5,.035),(0,.05),(.5,.035),(1,0),(.5,-.035),(0,-.05),(-.5,-.035))] for t in[i/20 for i in range(21)]],'brass',True,True,True);b.cyl(0,0,0,.16,.15,'black',28)
 def build(col):
     o={}
-    for k,b in I.items(): o[k]=b.obj(k,col,smooth=40)
+    for k,b in I.items(): o[k]=b.obj(k,col,smooth=40,out=True)
     return o

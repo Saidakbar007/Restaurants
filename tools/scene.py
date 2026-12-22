@@ -4,7 +4,7 @@ def setup(hid):
     bpy.ops.wm.read_factory_settings(use_empty=True);s=bpy.context.scene;h=HALLS[hid]();s.render.engine='CYCLES'
     lib=bpy.data.collections.new('lib');o={}
     used={i[0] for i in h.items}
-    for k in used: o[k]=I[k].obj(k,lib,smooth=40)
+    for k in used: o[k]=I[k].obj(k,lib,smooth=40,out=True)
     sh=h.b.obj('shell',s.collection,smooth=28)
     fu=bpy.data.collections.new('fu');s.collection.children.link(fu)
     cache={}
@@ -34,7 +34,7 @@ def lights(s,h,mode):
             for sx in(-1,1): add('area',sx*12.3,-1,2.5,850,'#d9e8ff',15,(pi/2,0,-sx*pi/2),4.6)
         add('sun',0,0,20,9,'#ffd9a6',.012,(math.radians(56),0,math.radians(-34)))
     else:
-        bg.inputs[0].default_value=(.10,.17,.42,1);bg.inputs[1].default_value=.12
+        bg.inputs[0].default_value=(.30,.25,.42,1);bg.inputs[1].default_value=.26
         for l in h.lights: add(*l)
 def emis(on,k=1):
     for m in bpy.data.materials:

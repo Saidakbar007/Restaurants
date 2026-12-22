@@ -1,17 +1,12 @@
-import json,base64,shutil,os,sys
-L='/tmp/w/lite/';O='/tmp/w/site/lite/';os.makedirs(O,exist_ok=True);b=lambda n:base64.b64encode(open(L+n+'.webp','rb').read()).decode();S=0
-def dump(n,d):
-    json.dump(d,open(O+n,'w'),separators=(',',':'))
-order=[0,3,1,4,2,5]
-for i,r in enumerate(order):
-    k=[q for q in range(300) if q%6==r]
-    if r==5: k=k
-    dump(f'fly{i}.json',{'k':k,'b':[b(f'fly_{q}') for q in k]})
+# раскладывает снятые кадры в папку сайта: lite/fly, lite/<зал>
+import json,shutil,os,glob
+L='/tmp/w/lite/';O='/tmp/w/site/lite/';shutil.rmtree(O,ignore_errors=True);os.makedirs(O+'fly');r=lambda v:[round(x,3) for x in v]
+for i in range(300): shutil.copy(f'{L}fly_{i}.webp',f'{O}fly/{i}.webp')
 for h in['city','ember','maroon','sette']:
-    P=json.load(open(f'{L}pano_{h}.json'));W=[q for q in P if q['n'][0]=='w'];Q=[q for q in P if q['n'][0]=='s'];r=lambda v:[round(x,3) for x in v]
-    dump(h+'.json',{'orb':json.load(open(f'{L}orb_{h}.json')),'w':[r(q['p']) for q in W],'s':{q['n'][2:]:r(q['p']) for q in Q}})
-    for m in'ed': dump(f'{h}_{m}.json',[b(f'orb_{h}_{m}{k}') for k in range(60)])
-    os.makedirs(O+h,exist_ok=True)
-    for i in range(len(W)):
-        for m in'ed': shutil.copy(f'{L}p_{h}_w_{i}_{m}.webp',f'{O}{h}/w{i}_{m}.webp')
+    P=json.load(open(f'{L}pano_{h}.json'));W=[q for q in P if q['n'][0]=='w'];Q=[q for q in P if q['n'][0]=='s'];os.makedirs(O+h)
+    json.dump({'orb':json.load(open(f'{L}orb_{h}.json')),'w':[r(q['p']) for q in W],'s':{q['n'][2:]:r(q['p']) for q in Q}},open(f'{O}{h}.json','w'),separators=(',',':'))
+    for m in'ed':
+        for q in range(3):
+            for k in range(60): shutil.copy(f'{L}orb_{h}_{m}{q}_{k}.webp',f'{O}{h}/{m}{q}_{k}.webp')
+        for i in range(len(W)): shutil.copy(f'{L}p_{h}_w_{i}_{m}.webp',f'{O}{h}/w{i}_{m}.webp')
     for q in Q: shutil.copy(f'{L}p_{h}_{q["n"]}_e.webp',f'{O}{h}/s{q["n"][2:]}_e.webp')

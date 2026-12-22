@@ -34,9 +34,3 @@ bk=s.render.bake;bk.use_pass_direct=True;bk.use_pass_indirect=True;bk.use_pass_c
 def bake(o):
     bpy.ops.object.select_all(action='DESELECT');o.select_set(True);bpy.context.view_layer.objects.active=o;bpy.ops.object.bake(type='DIFFUSE')
 bake(ob);a=np.array(im.pixels[:],dtype=np.float32).reshape(RES,RES,4)[::-1,:,:3];np.save(O+f'{hid}_{mode}.npy',a.astype(np.float16));print('lm',time.time()-t0,float(a.mean()),float(np.percentile(a,99)),flush=True)
-# light grid
-for o in fu.objects: o.hide_render=True
-y0=-13 if getattr(h,'terr',False) else -10.3
-G=B();G.quad((-12,y0,.8),(12,y0,.8),(12,8,.8),(-12,8,.8),'plaster');g=G.obj('grid',s.collection);g.visible_diffuse=g.visible_shadow=g.visible_glossy=False
-im2=bpy.data.images.new('lg',96,80,alpha=False,float_buffer=True);target(g,im2);c.samples=600;g.data.uv_layers.active_index=0;bake(g)
-a=np.array(im2.pixels[:],dtype=np.float32).reshape(80,96,4)[::-1,:,:3];np.save(O+f'{hid}_{mode}_g.npy',a);print('grid',time.time()-t0,float(a.mean()),flush=True)
