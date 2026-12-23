@@ -1,6 +1,6 @@
 // Режим зала: обзор сверху, прогулка от первого лица, вид из-за стола, выбор столов.
-import { T, camera, scene, renderer, U, setTime, captureEnv, loadHall, hallOf, touch } from './engine.js?v=12222116';
-import { world, tower, FLOORS } from './world.js?v=12222116';
+import { T, camera, scene, renderer, U, setTime, captureEnv, loadHall, hallOf, touch, detail, pace } from './engine.js?v=12231106';
+import { world, tower, FLOORS, forShot } from './world.js?v=12231106';
 import { OrbitControls } from '../vendor/OrbitControls.js';
 const V = (x, y, z) => new T.Vector3(x, y, z), ease = t => t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2, clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 export const S = { id: null, h: null, mode: null, table: null, seat: 0, tod: 0.05, busy: false };
@@ -41,13 +41,13 @@ function fly(pos, yp, ms, tgt, done, f) {
   tween = { t: 0, ms, step(k) { const e = ms < 300 ? k : ease(k); camera.position.lerpVectors(p0, pos, e); if (ms > 500 && arc > 3 && S.mode !== 'orbit') camera.position.y += Math.sin(Math.PI * e) * Math.min(0.5, arc * 0.05); camera.quaternion.slerpQuaternions(q0, end.quaternion, e); camera.fov = f0 + ((f || fov) - f0) * e; camera.updateProjectionMatrix(); if (tgt) orbit.target.lerpVectors(t0, tgt, e); }, done };
 }
 export async function enter(id, tod) {
-  S.busy = true; const h = hallOf(id)?.loaded ? hallOf(id) : await loadHall(id, FLOORS[id]); captureEnv(h, k => { world.visible = true; tower.visible = !k; });
+  S.busy = true; pace.calm = false; const h = hallOf(id)?.loaded ? hallOf(id) : await loadHall(id, FLOORS[id]); await detail(id); pace.calm = true; captureEnv(h, k => { world.visible = true; forShot(k); });
   for (const k in FLOORS) { const o = hallOf(k); if (o && o !== h) o.group.visible = false; } // после полёта видны были все залы сразу
   S.id = id; S.h = h; S.table = null; S.busy = false; h.group.visible = true; h.small.visible = true; h.dust.visible = true;
   for (const t of h.J.tables) { t.r = Math.max(...t.size) / 2; const c = h.J.cam.tgt, v = q => { const a = t.x - q[0], b = t.y - q[1], l = Math.hypot(a, b) || 1; return (a * (c[0] - t.x) + b * (c[1] - t.y)) / l; }; if (!t.sorted) { t.seat.sort((a, b) => v(b) - v(a)); t.sorted = 1; } }
   buildPins(); time(tod ?? S.tod); S.mode = null; mode('orbit', true); return h;
 }
-export function leave() { S.id = null; S.mode = null; S.table = null; if (S.h) for (const g in S.h.sides) S.h.sides[g].visible = true; S.h = null; pins.textContent = ''; orbit.enabled = false; world.visible = tower.visible = true; scene.background = null; mark.material.opacity = ring.material.opacity = 0; tween = goal = null; }
+export function leave() { detail('maroon'); S.id = null; S.mode = null; S.table = null; if (S.h) for (const g in S.h.sides) S.h.sides[g].visible = true; S.h = null; pins.textContent = ''; orbit.enabled = false; world.visible = tower.visible = true; scene.background = null; mark.material.opacity = ring.material.opacity = 0; tween = goal = null; }
 export function time(t, anim) { if (anim) { todAnim = { a: S.tod, b: t, k: 0 }; return; } S.tod = t; setTime(t); }
 export function mode(m, first) {
   if (S.mode === m && m !== 'seat') return; const prev = S.mode; S.mode = m; goal = null; const c = S.h.J.cam; orbit.enabled = false;

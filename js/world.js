@@ -1,5 +1,5 @@
 // Внешний мир: башня с ресторанами, город, небо, фонари и машины. Всё рисуется своими шейдерами, без источников света three.js.
-import { T, scene, U, low } from './engine.js?v=12222116';
+import { T, scene, U, low } from './engine.js?v=12231106';
 
 export const W = { tod: U.uTod, uT: U.uT };
 export const FLOORS = { maroon: 0.15, sette: 10.4, ember: 44.4, city: 78 };
@@ -58,7 +58,7 @@ function inst(list, mat, withI) {
   if (withI) { m.geometry = box.clone(); m.geometry.setAttribute('inst', new T.InstancedBufferAttribute(a, 4)); }
   m.frustumCulled = false; return m;
 }
-export const doors = [];
+export const doors = [], sky = { dome: null };
 export function buildWorld() {
   // небо
   const dome = new T.Mesh(new T.SphereGeometry(2200, 32, 20), new T.ShaderMaterial({ uniforms: W, side: T.BackSide, depthWrite: false, vertexShader: 'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*viewMatrix*vec4(position+cameraPosition,1.);}',
@@ -69,7 +69,7 @@ export function buildWorld() {
       vec2 g=q.xz/(q.y+.4)*190.;vec2 ig=floor(g);float s=h2(ig);if(s>.985)c+=smoothstep(.35,.0,length(fract(g)-.5))*(.5+.5*sin(uT*2.+s*900.))*smoothstep(.6,1.,tod)*.9*(1.-k);}
     float a=atan(q.x,-q.z);float ridge=.035+.03*sin(a*7.)*sin(a*3.1+1.)+.016*sin(a*23.)+.008*sin(a*61.);if(q.z<.4&&q.y<ridge&&q.y>-.02){float sn=smoothstep(ridge-.03,ridge,q.y);c=mix(c*.72,k3(vec3(.80,.86,.95),vec3(.72,.42,.40),vec3(.04,.05,.10)),sn*.55);}
     gl_FragColor=vec4(c*.76,1.);}` }));
-  dome.renderOrder = -10; dome.frustumCulled = false; world.add(dome);
+  sky.dome = dome; dome.renderOrder = 3; dome.material.vertexShader = dome.material.vertexShader.replace('cameraPosition,1.);}', 'cameraPosition,1.);gl_Position.z=gl_Position.w*.999999;}'); dome.frustumCulled = false; world.add(dome);
   // земля и дороги
   const ground = new T.Mesh(new T.PlaneGeometry(4400, 4400).rotateX(-Math.PI / 2), mk(`${lampGlow} void main(){vec2 p=vw.xz-vec2(0.,38.);vec2 g=vec2(64.,56.);vec2 f=abs(fract(p/g+.5)-.5)*g;vec2 c=floor(p/g+.5);float rd=min(f.x,f.y);float road=1.-smoothstep(6.8,7.2,rd);float side=1.-smoothstep(9.8,10.2,rd);
     float r=h2(floor(p/g));vec3 col=mix(vec3(.10,.17,.055)*(.55+.7*n2(vw.xz*2.3)+.5*n2(vw.xz*.21)),vec3(.36,.33,.29)*(.75+.35*n2(vw.xz*.33)),step(.45,r));vec2 sl=fract(vw.xz/1.5);col=mix(col,vec3(.46,.43,.39)*(.86+.2*h2(floor(vw.xz/1.5)))*(1.-.25*max(step(.96,sl.x),step(.96,sl.y))),side);col=mix(col,vec3(.62,.60,.56),smoothstep(7.,7.1,rd)*(1.-smoothstep(7.4,7.5,rd)));
@@ -172,6 +172,8 @@ export function buildWorld() {
   const ln = []; for (const y of [10.02, 14.86, 43.86, 48.8, 77.5, 82.95]) ln.push([0, y, 8.66, 25.6, 0.05, 0.05]); tower.add(inst(ln, em('#ffb867', 3)));
   const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 128; const c2 = cv.getContext('2d'); c2.fillStyle = '#fff'; c2.font = '92px Forum, serif'; c2.textAlign = 'center'; c2.letterSpacing = '26px'; c2.fillText('TABLEVIEW', 512, 96);
   const sg = new T.Mesh(new T.PlaneGeometry(9.6, 1.2), new T.ShaderMaterial({ transparent: true, uniforms: { ...W, t: { value: new T.CanvasTexture(cv) } }, vertexShader: 'varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'uniform sampler2D t;uniform float tod;varying vec2 v;void main(){float a=texture2D(t,v).r;gl_FragColor=vec4(vec3(1.,.78,.48)*(1.1+2.2*tod),a*texture2D(t,v).a);}' })); sg.position.set(1, 8.6, 13.56); tower.add(sg);
+  // ближнее рисуем первым: небо, земля и дома считаются только там, где их видно
+  world.traverse(o => { if (o.material && !o.material.transparent && o !== dome) o.renderOrder = o === ground ? 2 : 1; });
   scene.add(world);
 }
 // улица у входа: машины, фонари, кадки, стойки с канатом, мягкие тени
@@ -209,3 +211,4 @@ function street(R, cd, nC) {
 }
 const em = (c, k) => new T.ShaderMaterial({ uniforms: { ...W, c: { value: new T.Color(c).multiplyScalar(k) } }, vertexShader: 'void main(){vec4 p=vec4(position,1.);\n#ifdef USE_INSTANCING\np=instanceMatrix*p;\n#endif\ngl_Position=projectionMatrix*modelViewMatrix*p;}', fragmentShader: 'uniform vec3 c;uniform float tod;void main(){gl_FragColor=vec4(c*(.16+.84*smoothstep(.12,.6,tod)),1.);}' });
 export function setDoors(k) { for (const d of doors) d.position.x = d.userData.x + d.userData.s * 0.98 * k; }
+export const forShot = on => { tower.visible = sky.dome.visible = !on; }; // при съёмке отражений зала башня и небо скрыты

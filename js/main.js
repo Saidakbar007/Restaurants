@@ -1,8 +1,8 @@
-import { initRenderer, resize, render, loadBase, loadHall, progress, U, touch, camera, hallOf } from './engine.js?v=12222116';
-import { buildWorld } from './world.js?v=12222116';
-import { applyIntro, MARKS, level } from './intro.js?v=12222116';
-import * as H3 from './hall.js?v=12222116';
-import { R, ORDER, MENU, CREDITS } from './data.js?v=12222116';
+import { initRenderer, resize, render, loadBase, loadHall, probe, detail, pace, captureCalm, progress, U, touch, camera, hallOf } from './engine.js?v=12231106';
+import { buildWorld } from './world.js?v=12231106';
+import { applyIntro, MARKS, level } from './intro.js?v=12231106';
+import * as H3 from './hall.js?v=12231106';
+import { R, ORDER, MENU, CREDITS } from './data.js?v=12231106';
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)], S = H3.S;
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`), sum = n => n.toLocaleString('ru-RU').replace(/,/g, '\u00a0') + '\u00a0сум', clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const store = { get(k, d) { try { return JSON.parse(localStorage.getItem('tv3d-' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('tv3d-' + k, JSON.stringify(v)); } catch { /* хранилище недоступно */ } } };
@@ -157,20 +157,21 @@ function introUi(p, k0) {
   if (!routing) $('#dip').style.opacity = 1 - sm(0.004, 0.022, Math.abs(p - 0.475));
 }
 let last = 0;
-let lag = 0, gl3; const draw = dt => { // слишком медленное 3D тоже уводит в запасной режим
-  if (lite) { lite.render(); return; } if (gone) return; if (gl3 ||= $('#gl').getContext('webgl2'), gl3?.isContextLost()) return toLite('контекст потерян'); render(dt); if (/[?&](gl|t)\b/.test(location.search)) return; lag = dt > 0.095 ? lag + 1 : Math.max(0, lag - 2); if (lag > 45) toLite('меньше 10 кадров в секунду');
+let gl3; const draw = (dt, ms) => { // слишком медленное 3D тоже уводит в запасной режим
+  if (lite) { lite.render(); return; } if (gone) return; if (gl3 ||= $('#gl').getContext('webgl2'), gl3?.isContextLost()) return toLite('контекст потерян');
+  const bad = render(dt, /[?&](gl|t)\b/.test(location.search) ? 0 : ms); if (bad) toLite('меньше 22 кадров в секунду');
 };
 function frame(t) {
-  requestAnimationFrame(frame); const dt = Math.min(0.1, (t - last) / 1000 || 0.016); last = t; if (!ready || document.hidden) return; U.uT.value += dt;
-  if (S.id) { if (tour?.spin) H.turn(tour.spin * dt); H.update(dt); movePlan(); draw(dt); return; } if (routing) return;
+  requestAnimationFrame(frame); const ms = t - last, dt = Math.min(0.1, ms / 1000 || 0.016); last = t; if (!ready || document.hidden) return; U.uT.value += dt;
+  if (S.id) { if (tour?.spin) H.turn(tour.spin * dt); H.update(dt); movePlan(); draw(dt, routing ? 0 : ms); return; } if (routing) return;
   const L = introLen(); if (playing) { playing.t += dt; const a = playing.from / L, p = Math.min(1, a + playing.t / 30); scrollTo({ top: p * L, behavior: 'instant' }); if (p >= 1) playing = null; }
   const tp = clamp(scrollY / L, 0, 1); $('#top').classList.toggle('solid', scrollY > L + innerHeight * 0.5); if (scrollY > L + innerHeight) return;
   P += (tp - P) * (1 - Math.exp(-dt * 6)); if (Math.abs(tp - P) > 0.25) P = tp; smx += (mx - smx) * 0.05; smy += (my - smy) * 0.05; t0 = Math.min(1, t0 + dt / 2.6);
-  const k = 1 - Math.pow(1 - t0, 3); applyIntro(P, touch ? 0 : smx, touch ? 0 : smy); if (k < 1) { camera.position.y += (1 - k) * 34; camera.position.z += (1 - k) * 46; } introUi(P, sm(0.35, 1, t0)); lite?.setP(P); draw(dt);
+  const k = 1 - Math.pow(1 - t0, 3); applyIntro(P, touch ? 0 : smx, touch ? 0 : smy); if (k < 1) { camera.position.y += (1 - k) * 34; camera.position.z += (1 - k) * 46; } introUi(P, sm(0.35, 1, t0)); lite?.setP(P); draw(dt, ms);
 }
 addEventListener('resize', () => ready && !lite && resize());
 async function bootLite() {
-  const L = await import('./lite.js?v=12222116'); L.init($('#gl'), $('#pins')); L.setHooks(hooks); $('#bar').style.width = '40%';
+  const L = await import('./lite.js?v=12231106'); L.init($('#gl'), $('#pins')); L.setHooks(hooks); $('#bar').style.width = '40%';
   TIPS.orbit = touch ? 'Крутите пальцем, двумя приближайте. Нажмите на стол' : 'Крутите мышью, колесо приближает. Нажмите на стол'; TIPS.walk = 'Смотрите вокруг и нажимайте на круги на полу, чтобы идти';
   await L.loadFly(v => { $('#bar').style.width = 40 + v * 60 + '%'; }); lite = H = L; const n = document.createElement('p'); n.id = 'nogl'; n.innerHTML = '<b>Видеокарта не справилась с 3D, поэтому вы видите готовые кадры.</b> Залы, столы и меню работают как обычно. <a href="?3d">Попробовать 3D ещё раз</a>'; $('#body').prepend(n);
   ready = true; $('#load').classList.add('off'); requestAnimationFrame(frame); const id = location.hash.slice(1); if (R[id]) route(); else if (id && id !== 'start') $('#' + CSS.escape(id))?.scrollIntoView(); const at = store.get('at', 0); if (at) { store.set('at', 0); if (!R[id]) scrollTo({ top: at, behavior: 'instant' }); }
@@ -189,11 +190,14 @@ async function boot() {
     if (gl) try { const name = initRenderer($('#gl')); if (/swiftshader|llvmpipe|basic render/i.test(name) && !/[?&](gl|t)\b/.test(force)) gl = false; } catch (e) { console.warn(e.message); gl = false; }
     if (!gl) { try { await bootLite(); } catch (e) { console.error(e); $('#loadt').innerHTML = 'Браузер не включил 3D. Откройте <a href="https://saidakbar007.github.io/Restaurants/" target="_blank" rel="noopener" style="color:#ffb867">версию для любого компьютера</a>.'; } return; }
     progress.cb = v => { $('#bar').style.width = Math.round(v * 100) + '%'; };
-    await document.fonts.load('40px Forum', 'TABLEVIEW').catch(() => {}); buildWorld(); H.init($('#gl'), $('#pins')); await loadBase();
-    const id = location.hash.slice(1); await loadHall(R[id] ? id : 'maroon', (await import('./world.js?v=12222116')).FLOORS[R[id] ? id : 'maroon']);
-    const { FLOORS, tower } = await import('./world.js?v=12222116'), { captureEnv } = await import('./engine.js?v=12222116'); const cap = k => captureEnv(hallOf(k), h => { tower.visible = !h; }); cap(R[id] ? id : 'maroon');
+    await document.fonts.load('40px Forum', 'TABLEVIEW').catch(() => {}); buildWorld(); applyIntro(0.03, 0, 0);
+    if (!/[?&](gl|t)\b/.test(force) && !probe()) { store.set('nogl', Date.now()); try { await bootLite(); } catch (e) { console.error(e); $('#loadt').textContent = 'Не удалось загрузить сайт. Обновите страницу.'; } return; }
+    H.init($('#gl'), $('#pins')); await loadBase();
+    const id = location.hash.slice(1); await loadHall(R[id] ? id : 'maroon', (await import('./world.js?v=12231106')).FLOORS[R[id] ? id : 'maroon']);
+    const { FLOORS, forShot } = await import('./world.js?v=12231106'), { captureEnv } = await import('./engine.js?v=12231106');  captureEnv(hallOf(R[id] ? id : 'maroon'), forShot); if (!R[id]) await detail('maroon'); pace.calm = true;
     ready = true; $('#load').classList.add('off'); requestAnimationFrame(frame); if (R[id]) route(); else if (id && id !== 'start') $('#' + CSS.escape(id))?.scrollIntoView();
-    for (const k of ORDER) if (!hallOf(k)?.loaded) { await loadHall(k, FLOORS[k]); while (S.id || routing) await new Promise(r => setTimeout(r, 400)); cap(k); await new Promise(r => setTimeout(r, 60)); }
+    for (const k of ORDER) if (!hallOf(k)?.loaded) { await loadHall(k, FLOORS[k]); while (S.id || routing) await new Promise(r => setTimeout(r, 400)); await captureCalm(hallOf(k), forShot); }
+    for (const k of ORDER) for (const m of ['day', 'lamp']) await fetch(`./data/${k}_${m}.jpg`, { priority: 'low' }).then(r => r.blob()).catch(() => {}); // чтобы вход в любой зал был быстрым
   } catch (e) { if (gone) return; console.error(e); $('#loadt').textContent = 'Не удалось загрузить сайт. Обновите страницу.'; }
 }
 boot();

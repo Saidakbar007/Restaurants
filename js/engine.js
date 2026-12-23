@@ -19,7 +19,7 @@ export function initRenderer(canvas) {
   const gl = renderer.getContext(), info = gl.getExtension('WEBGL_debug_renderer_info');
   renderer.toneMapping = T.AgXToneMapping;
   renderer.toneMappingExposure = 1.7;
-  const rt = new T.WebGLRenderTarget(4, 4, { type: T.HalfFloatType, samples: low ? 0 : 4 });
+  level = clampLevel(+localStorage.getItem('tv3d-level') || 0); const rt = new T.WebGLRenderTarget(4, 4, { type: T.HalfFloatType, samples: low ? 0 : LEVELS[level][1] });
   composer = new EffectComposer(renderer, rt);
   composer.addPass(new RenderPass(scene, camera));
   bloom = new UnrealBloomPass(new T.Vector2(4, 4), 0.06, 0.35, 1.8);
@@ -40,18 +40,31 @@ let ratio = 1;
 export function resize() {
   const w = innerWidth, h = innerHeight;
   const cap = low ? 1.5 : 1.75;
-  ratio = Math.min(devicePixelRatio || 1, cap) * quality;
+  ratio = Math.min(devicePixelRatio || 1, cap) * LEVELS[level][0];
   renderer.setPixelRatio(ratio); renderer.setSize(w, h, false);
   composer.setPixelRatio(ratio); composer.setSize(w, h);
   bloom.setSize(w * ratio / 2, h * ratio / 2);
   camera.aspect = w / h; camera.updateProjectionMatrix();
 }
-let quality = 1, slow = 0;
-export function render(dt) {
-  // если устройство не успевает, плавно снижаем плотность кадра
-  if (dt > 0.034) slow++; else slow = Math.max(0, slow - 0.5);
-  if (slow > 50 && quality > 0.6) { quality -= 0.15; slow = 0; resize(); }
-  composer.render(dt);
+// Нагрузка: плотность точек и сглаживание. Если компьютер не успевает, спускаемся на ступень ниже, пока движение не станет плавным.
+const LEVELS = [[1, 4], [0.85, 4], [0.8, 2], [0.66, 2], [0.55, 0]], clampLevel = n => Math.min(LEVELS.length - 1, Math.max(0, n | 0));
+let level = 0, times = [], before = 0, locked = false;
+function setLevel(n) {
+  level = clampLevel(n); times = []; try { localStorage.setItem('tv3d-level', level); } catch { /* хранилище закрыто */ }
+  if (!low) for (const t of [composer.renderTarget1, composer.renderTarget2]) if (t.samples !== LEVELS[level][1]) { t.dispose(); t.samples = LEVELS[level][1]; } resize();
+}
+const median = a => [...a].sort((x, y) => x - y)[a.length >> 1];
+// возвращает true, если даже на нижней ступени меньше 22 кадров в секунду
+export function render(dt, ms) {
+  composer.render(dt); if (!ms || locked || ms > 400) return false; times.push(ms); if (times.length < 36) return false;
+  const m = median(times.slice(6)); times = []; if (m < 21) { before = 0; return false; }
+  if (before && m > before * 0.93 && m > 30 && m < 36) { locked = true; setLevel(level - 1); return false; } // браузер сам держит 30 кадров (экономия батареи): качество снижать незачем
+  if (level < LEVELS.length - 1) { before = m; setLevel(level + 1); return false; } return m > 45;
+}
+// замер под заставкой: рисуем улицу и ждём, пока видеокарта закончит. false: живое 3D этому компьютеру не по силам
+export function probe() {
+  const gl = renderer.getContext(), px = new Uint8Array(4), one = () => { const t = performance.now(); composer.render(0.016); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); return performance.now() - t; };
+  const test = () => { one(); return median([one(), one(), one(), one(), one()]); }; one(); let m = test(); while (m > 15 && level < LEVELS.length - 1) { setLevel(level + (m > 40 ? 2 : 1)); m = test(); } return !gl.isContextLost() && m < 40;
 }
 
 // ---------- данные
@@ -61,6 +74,10 @@ window.fetch = async (...a) => { for (let i = 0; ; i++) { try { const r = await 
 const load0 = T.ImageLoader.prototype.load; T.ImageLoader.prototype.load = function (u, ok, pr, no, n = 0) { return load0.call(this, u, ok, pr, e => n < 4 ? nap(n).then(() => this.load(u, ok, pr, no, n + 1)) : no?.(e)); };
 const get = async (u, type) => { const r = await fetch(u); if (!r.ok) throw new Error(u + ' ' + r.status); return r[type](); };
 const geoFile = async u => { const s = atob((await get(u, 'json')).b), a = new Uint8Array(s.length); for (let i = 0; i < a.length; i++) a[i] = s.charCodeAt(i); return a.buffer; };
+// pace.calm: зал догружается во время просмотра, поэтому работаем короткими кусками между кадрами
+export const pace = { calm: false }; let since = 0, slice = 5; // slice: сколько мс можно занять за кадр
+const frameGap = () => new Promise(r => { let d = 0; const t = performance.now(); const f = () => { if (!d) { d = 1; since = performance.now(); slice = Math.min(60, Math.max(5, (since - t) * 0.35)); r(); } }; requestAnimationFrame(() => setTimeout(f)); setTimeout(f, 120); });
+const rest = () => pace.calm && performance.now() - since > slice ? frameGap() : null;
 export const progress = { total: 1, done: 0, cb: null };
 const track = p => { progress.total++; return p.then(v => { progress.done++; progress.cb?.(progress.done / progress.total); return v; }); };
 let MATS, LIB; const texCache = {}; const loader = new T.TextureLoader();
@@ -168,7 +185,7 @@ const HANG = /^(lantern|globes|moroc|pend|crystal)$/, PLANT = /^(palm|ficus|drac
 const hexs = {};
 const sq = c => hexs[c] ||= (() => { const k = new T.Color(c); return [k.r, k.g, k.b].map(v => Math.round(Math.sqrt(v) * 255)); })();
 
-function buildItems(h, items, VD, VL) { // VD, VL: просчитанный свет каждой вершины, порядок как в списке предметов
+async function buildItems(h, items, VD, VL) { // VD, VL: просчитанный свет каждой вершины, порядок как в списке предметов
   const B = {}; let off = 0;
   for (const it of items) {
     const prims = LIB[it[0]]; if (!prims) continue;
@@ -182,6 +199,7 @@ function buildItems(h, items, VD, VL) { // VD, VL: просчитанный св
     const b = B[k], base = k.slice(2), pos = new Float32Array(b.v * 3), nor = new Int8Array(b.v * 3), uv = new Float32Array(b.v * 2), col = new Uint8Array(b.v * 4), rm = new Uint8Array(b.v * 4), dl = new Uint8Array(b.v * 4), ll = new Uint8Array(b.v * 4), idx = new Uint32Array(b.i);
     let v = 0, x = 0;
     for (const [[name, X, Y, Z, r, s, c], p, o0] of b.l) {
+      const w = rest(); if (w) await w;
       dl.set(VD.subarray(o0 * 4, (o0 + p.n) * 4), v * 4); ll.set(VL.subarray(o0 * 4, (o0 + p.n) * 4), v * 4);
       const co = Math.cos(r), si = Math.sin(r), d = MATS[p.m], tint = sq(c && (p.m === 'fab' || p.m === 'fab_lea') ? c : d.c), hang = HANG.test(name), pl = PLANT.test(name) && (d.two), ph = Math.abs((X * 37.7 + Y * 91.3) % 1) * 255;
       for (let i = 0; i < p.n; i++) {
@@ -206,7 +224,16 @@ function buildItems(h, items, VD, VL) { // VD, VL: просчитанный св
 const pixels = async u => { // картинка с данными: без цветовых профилей и прозрачности
   const b = await createImageBitmap(await get(u, 'blob'), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }), c = document.createElement('canvas'); c.width = b.width; c.height = b.height; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(b, 0, 0); b.close(); return x.getImageData(0, 0, c.width, c.height).data;
 };
-function lmTex(url, data) { const t = loader.load(url); t.channel = 1; t.flipY = false; t.anisotropy = 4; return t; }
+async function lightTex(u) { // картинка распаковывается в стороне от страницы, без рывка
+  const t = new T.Texture(await createImageBitmap(await get(u, 'blob'), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' })); t.flipY = false; t.channel = 1; t.anisotropy = 4; t.needsUpdate = true; return t;
+}
+// Подробный свет (3072 точки) держим только для зала, где вы находитесь: четыре зала сразу занимали 400 МБ видеопамяти.
+let fineHall = null;
+const setLight = (h, a) => { h.un.lmDay.value = a[0]; h.un.lmLamp.value = a[1]; for (const k in h.mats) if (h.mats[k].lightMap) h.mats[k].lightMap = a[0]; };
+export async function detail(id) {
+  const h = halls[id]; if (!h || fineHall === id) return; const was = halls[fineHall]; fineHall = id; if (was?.fine) { setLight(was, was.lm); was.fine.forEach(t => { t.dispose(); t.image.close?.(); }); was.fine = null; }
+  try { const a = await Promise.all(['_day.jpg', '_lamp.jpg'].map(s => lightTex(`./data/${id}${s}`))); if (fineHall !== id) { a.forEach(t => t.image.close?.()); return; } h.fine = a; setLight(h, a); } catch (e) { console.warn(e.message); if (fineHall === id) fineHall = null; }
+}
 const flameMat = new T.ShaderMaterial({
   transparent: true, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide, uniforms: U,
   vertexShader: `varying vec2 v;varying float s;void main(){v=uv;vec4 c=modelMatrix*vec4(0,0,0,1);s=c.x*7.+c.z*3.;vec3 r=normalize(vec3(viewMatrix[0][0],0.,viewMatrix[2][0]));float k=length(modelMatrix[0].xyz);vec3 w=c.xyz+r*position.x*k+vec3(0,position.y*k,0);gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}`,
@@ -226,9 +253,8 @@ export function loadHall(id, y) {
   h.ready = (async () => {
     const [J, buf] = await Promise.all([track(get(`./data/${id}.json`, 'json')), track(geoFile(`./data/${id}_geo.json`))]);
     h.J = J; const geo = parseBin(buf);
-    const lm = await Promise.all(['_day.jpg', '_lamp.jpg'].map(s => track(new Promise((ok, no) => { const t = loader.load(`./data/${id}${s}`, () => ok(t), undefined, no); t.flipY = false; t.anisotropy = 4; }))));
+    const lm = await Promise.all(['_day_s.jpg', '_lamp_s.jpg'].map(s => track(lightTex(`./data/${id}${s}`)))); h.lm = lm;
     const [VD, VL] = await Promise.all(['_day_v.webp', '_lamp_v.webp'].map(s => track(pixels(`./data/${id}${s}`))));
-    lm[0].channel = lm[1].channel = 1;
     const y0 = J.terr ? 13 : 10.3;
     h.un = {
       lmDay: { value: lm[0] }, lmLamp: { value: lm[1] }, 
@@ -236,6 +262,7 @@ export function loadHall(id, y) {
       bMin: { value: new T.Vector3(-12, y, -8) }, bMax: { value: new T.Vector3(12, y + J.H, J.terr ? 8 : y0 === 13 ? 8 : J.side ? 9.6 : 8) }, bPos: { value: new T.Vector3(0.6, y + 1.7, 0.2) },
     };
     for (const p of geo.room.concat(geo.glass)) {
+      const w = rest(); if (w) await w;
       const [base, g] = p.m.split('@'), n = p.n, pos = new Float32Array(n * 3), uv = new Float32Array(n * 2);
       for (let i = 0; i < n * 3; i++) pos[i] = p.lo[i % 3] + p.p[i] / 65535 * p.sz[i % 3];
       for (let i = 0; i < n * 2; i++) uv[i] = p.ul[i % 2] + p.u[i] / 65535 * p.us[i % 2];
@@ -247,9 +274,11 @@ export function loadHall(id, y) {
       h.sides[g].add(me);
     }
     await new Promise(r => setTimeout(r));
-    buildItems(h, J.items, VD, VL);
+    await buildItems(h, J.items, VD, VL);
     h.fires = J.fire.map(([x, yy, z, s]) => { const f = new T.Mesh(FG, flameMat); f.position.set(x, z - 0.02, -yy + 0.06); f.scale.setScalar(s * 1.5); f.renderOrder = 4; h.group.add(f); return f; });
     if (!low || true) addSteam(h);
+    const ready = Object.values(halls).find(o => o.env); if (ready) for (const m of h.std) m.envMap = ready.env[0]; // те же шейдеры, что у готового зала: ничего не пересобирается на ходу
+    renderer.setRenderTarget(composer.renderTarget1); const c = renderer.compileAsync(h.group, camera, scene); renderer.setRenderTarget(null); await c;
     h.loaded = true;
     return h;
   })();
@@ -268,20 +297,23 @@ function addSteam(h) {
 }
 // отражения: снимаем зал кубической камерой один раз днём и один раз вечером
 const pm = {};
-export function captureEnv(h, hide) {
-  if (h.env) return;
-  const keep = [U.uDay.value, U.uLamp.value, h.group.visible, h.small.visible];
-  pm.g ||= new T.PMREMGenerator(renderer);
-  h.group.visible = true; h.small.visible = false; hide?.(true); h.dust.visible = false;
-  h.env = [[1, 0.25], [0.02, 1]].map(([d, l]) => {
-    U.uDay.value = d; U.uLamp.value = l;
-    const rt = new T.WebGLCubeRenderTarget(256, { type: T.HalfFloatType, generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter }), c = new T.CubeCamera(0.1, 400, rt);
-    c.position.copy(h.un.bPos.value); const tm = renderer.toneMapping; renderer.toneMapping = T.NoToneMapping; c.update(renderer, scene); renderer.toneMapping = tm;
-    const e = pm.g.fromCubemap(rt.texture).texture; rt.dispose(); return e;
-  });
-  [U.uDay.value, U.uLamp.value, h.group.visible, h.small.visible] = keep; h.dust.visible = true; hide?.(false);
-  setEnv(h, true);
+const side = (h, hide, k, i) => { // одна из шести сторон снимка; всё лишнее на это время прячем и сразу возвращаем
+  const keep = [U.uDay.value, U.uLamp.value, h.group.visible, h.small.visible, h.dust.visible], others = Object.values(halls).filter(o => o !== h && o.group.visible), glow = h.std.map(m => m.envMapIntensity);
+  for (const m of h.std) m.envMapIntensity = 0; for (const o of others) o.group.visible = false; h.group.visible = true; h.small.visible = false; hide?.(true); h.dust.visible = false; [U.uDay.value, U.uLamp.value] = k.light;
+  const tm = renderer.toneMapping; renderer.toneMapping = T.NoToneMapping; k.rt.texture.generateMipmaps = i === 5; renderer.setRenderTarget(k.rt, i); renderer.render(scene, k.cam.children[i]); renderer.setRenderTarget(null); renderer.toneMapping = tm;
+  for (const o of others) o.group.visible = true; h.std.forEach((m, n) => { m.envMapIntensity = glow[n]; }); [U.uDay.value, U.uLamp.value, h.group.visible, h.small.visible, h.dust.visible] = keep; hide?.(false);
+};
+function* shoot(h, hide) {
+  pm.g ||= new T.PMREMGenerator(renderer); const env = [];
+  for (const light of [[1, 0.25], [0.02, 1]]) {
+    const rt = new T.WebGLCubeRenderTarget(256, { type: T.HalfFloatType, generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter }), cam = new T.CubeCamera(0.1, 400, rt), k = { rt, cam, light };
+    cam.coordinateSystem = renderer.coordinateSystem; cam.updateCoordinateSystem(); cam.position.copy(h.un.bPos.value); cam.updateMatrixWorld(true);
+    for (let i = 0; i < 6; i++) { side(h, hide, k, i); yield; } env.push(pm.g.fromCubemap(rt.texture).texture); rt.dispose(); yield;
+  }
+  if (!h.env) { h.env = env; setEnv(h, true); }
 }
+export function captureEnv(h, hide) { if (!h.env) for (const _ of shoot(h, hide)); }
+export async function captureCalm(h, hide) { if (!h.env) for (const _ of shoot(h, hide)) { await frameGap(); if (h.env) return; } }
 export function setEnv(h, force) {
   if (!h.env) return;
   const night = U.uLamp.value > 0.55 ? 1 : 0, w = 0.35 + 0.65 * Math.min(1, Math.abs(U.uLamp.value - 0.55) * 4);
